@@ -84,6 +84,24 @@ describe("hate comment evidence", () => {
 });
 
 describe("analysis tier picker", () => {
+  it("turns a prefilter / no-prefilter pair into one Jev switch", () => {
+    const base = { model: "claude-haiku-5-5", benchmark_accuracy: 0.767, benchmark_f1: 0.818 };
+    const tiers = [
+      { ...base, key: "economy", label: "절약", summary: "s", model_label: "Jev 1.14 + Claude Haiku 5.5", jev_prefilter: true, usd_per_1000_comments: 1.25 },
+      { ...base, key: "standard", label: "기본", summary: "s", model_label: "Claude Haiku 5.5", jev_prefilter: false, usd_per_1000_comments: 1.45 },
+    ];
+    const off = renderToStaticMarkup(<TierPicker value="standard" onChange={() => undefined} disabled={false} tiers={tiers} />);
+    const on = renderToStaticMarkup(<TierPicker value="economy" onChange={() => undefined} disabled={false} tiers={tiers} />);
+
+    expect(off).toContain("가벼운 모델(Jev)로 먼저 거르기");
+    expect(off).toContain('role="switch"');
+    expect(off).not.toContain('type="radio"');
+    expect(off).toContain("모든 댓글을 AI가 판정합니다. 댓글 1,000개당 약 $1.45");
+    expect(off).toContain("켜면 약 14% 저렴해집니다");
+    expect(on).toContain("댓글 1,000개당 약 $1.25 (끌 때보다 약 14% 저렴)");
+    expect(on).toContain("정확도는 켜도 꺼도 77%로 같습니다");
+  });
+
   it("shows plain labels with the model name and measured figures", () => {
     const html = renderToStaticMarkup(
       <TierPicker
