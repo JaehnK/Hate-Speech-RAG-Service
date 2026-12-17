@@ -104,6 +104,8 @@ export interface Report {
     message: string | null;
   }>;
   links: Record<string, string>;
+  /** Public samples show authors under stable pseudonyms (app/reporting/pseudonym.py). */
+  is_public_sample?: boolean;
 }
 
 export interface CommentNetworkNode {

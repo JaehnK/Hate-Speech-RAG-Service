@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime
 from io import BytesIO
 
@@ -210,7 +211,11 @@ def test_pseudonyms_are_stable_keyed_and_short() -> None:
     assert pseudonym == first.node_key("UCchannel") and len(pseudonym) == 17 and pseudonym.startswith("a")
     assert first.author(None, "s1") != first.author(None, "s2")
     assert first.comment("Ugx1") != pseudonym and first.comment(None) is None
-    assert Pseudonymizer.label(pseudonym).startswith("익명-")
+    name = Pseudonymizer.label(pseudonym)
+    assert re.fullmatch(r"\S+( \S+)? \S+ [1-9][0-9]", name)  # adjective (may hold a space), noun, 10 to 99
+    assert name == Pseudonymizer.label(again.author("UCchannel", "snapshot-9"))
+    names = {Pseudonymizer.label(first.node_key(f"UC{index}")) for index in range(1100)}
+    assert len(names) >= 1095  # about 0.7 clashes expected among 1,100 authors
 
 
 @pytest.mark.asyncio
@@ -231,7 +236,8 @@ async def test_public_sample_hides_authors_and_comment_ids(tmp_path) -> None:
         parent = next(item for item in comments if not item["is_reply"])
         assert reply["parent_youtube_comment_id"] == parent["youtube_comment_id"]  # threads survive
         assert {node["node_key"] for node in network["nodes"]} == {item["author_channel_id"] for item in comments}
-        assert all(node["label"].startswith("익명-") for node in network["nodes"])
+        assert all(re.fullmatch(r".+ [1-9][0-9]", node["label"]) for node in network["nodes"])
+        assert all(item["author_display_name"] == next(node["label"] for node in network["nodes"] if node["node_key"] == item["author_channel_id"]) for item in comments)
         filtered = await client.get(f"/api/reports/{report_id}/comments", params={"author_channel_id": reply["author_channel_id"]})
         assert [item["comment_snapshot_id"] for item in filtered.json()["items"]] == [reply["comment_snapshot_id"]]
         report_json = (await client.get(f"/api/reports/{report_id}")).text
