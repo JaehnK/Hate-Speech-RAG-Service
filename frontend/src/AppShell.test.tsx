@@ -30,6 +30,8 @@ describe("app shell", () => {
     expect(html).toContain("HateScope");
     expect(html).toContain("영상 주소");
     expect(html).toContain("공개 샘플 보고서");
+    expect(html).toContain("분석은 어떻게 처리되나요?");
+    expect(html).toContain('href="/rag-methodology"');
     expect(html).toContain("Google 로그인 후 분석");
   });
 

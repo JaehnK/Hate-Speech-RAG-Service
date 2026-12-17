@@ -1,6 +1,5 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Spinner } from "@astryxdesign/core/Spinner";
@@ -11,21 +10,25 @@ import { FileSearch, Link as LinkIcon } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { createJob, getAnalysisTiers, getPublicReports } from "../api";
+import { createJob, getAnalysisTiers, getPublicReports, getReport } from "../api";
 import { errorMessage } from "../labels";
 import { useSession } from "../session";
-import type { AnalysisTier, PublicReportSummary } from "../types";
-import { categoryLabel, formatNumber } from "../utils";
+import type { AnalysisTier, PublicReportSummary, Report } from "../types";
+import { categoryLabel, formatNumber, ratioPercent } from "../utils";
 
 export function HomePage() {
   return (
     <>
-      <div className="hs-page hs-page--lead">
-        <AnalysisForm />
+      <div className="hs-navy hs-navy--top">
+        <div className="hs-page hs-page--narrow hs-page--lead">
+          <AnalysisForm />
+        </div>
       </div>
-      <div className="hs-band">
-        <div className="hs-page hs-page--band">
-          <SampleReports />
+      <div className="hs-page hs-page--narrow hs-page--band">
+        <SampleReports />
+      </div>
+      <div className="hs-navy">
+        <div className="hs-page hs-page--narrow hs-page--band">
           <HowItWorks />
         </div>
       </div>
@@ -172,7 +175,7 @@ export function TierPicker({ tiers, value, onChange, disabled }: { tiers: Analys
         })}
       </div>
       {sameAccuracy !== null && <p className="hs-note">정확도는 두 방식 모두 {Math.round(sameAccuracy * 100)}%입니다.</p>}
-      <HowProcessed />
+      <CostNote />
     </fieldset>
   );
 }
@@ -199,26 +202,20 @@ function JevToggle({ pair, value, onChange, disabled }: { pair: { on: AnalysisTi
         />
       </div>
       <p className="hs-note">
-        {sameAccuracy ? `정확도는 켜도 꺼도 ${Math.round((pair.on.benchmark_accuracy ?? 0) * 100)}%로 같습니다. ` : ""}판정 모델: {pair.off.model_label}
+        {sameAccuracy ? `정확도는 켜도 꺼도 ${Math.round((pair.on.benchmark_accuracy ?? 0) * 100)}%로 같습니다. ` : ""}판정 모델: {pair.off.model_label}. <CostLine />
       </p>
-      <HowProcessed />
     </div>
   );
 }
 
-function HowProcessed() {
-  return (
-    <Collapsible defaultIsOpen={false} trigger={<Text type="label">분석은 어떻게 처리되나요?</Text>}>
-      <div className="hs-stack hs-collapsible-body">
-        <ol className="hs-list">
-          <li>영상의 댓글·답글과 공개 자막을 모읍니다.</li>
-          <li>댓글마다 혐오표현 유형 정의, 법령과 심의 기준(방송통신심의위원회·국가인권위원회 등), 비슷한 사례를 찾습니다.</li>
-          <li>선택한 AI 모델이 찾은 근거를 참고해 혐오 여부와 유형을 판정합니다. "가벼운 모델(Jev)로 먼저 거르기"를 켜면 Jev가 확실히 문제없는 댓글을 먼저 걸러내고, 나머지만 AI가 판정합니다.</li>
-        </ol>
-        <p className="hs-note">비용은 등록한 Anthropic 키로 청구되며, 댓글 길이에 따라 달라지는 추정치입니다. 정확도는 학습에 쓰지 않은 공개 데이터 970건(K-HATERS·BEEP)으로 잰 값이라 실제 YouTube 댓글에서는 다를 수 있습니다.</p>
-      </div>
-    </Collapsible>
-  );
+const COST_TEXT = "비용은 등록한 Anthropic 키로 청구되며, 댓글 길이에 따라 달라지는 추정치입니다.";
+
+function CostLine() {
+  return <>{COST_TEXT}</>;
+}
+
+function CostNote() {
+  return <p className="hs-note">{COST_TEXT}</p>;
 }
 
 /** One plain line on how the tier works; the server summary is longer and uses older wording. */
@@ -253,9 +250,73 @@ function SampleReports() {
       ) : reports.length === 0 ? (
         <EmptyState title="아직 공개된 샘플이 없습니다" description="운영자 검토를 마친 보고서가 여기에 표시됩니다." icon={<FileSearch size={28} aria-hidden />} />
       ) : (
-        <ul className="hs-job-list hs-job-list--keep-end">{reports.map((report) => <SampleCard report={report} key={report.report_id} />)}</ul>
+        <>
+          <SampleSpecimen report={reports[0]} />
+          {reports.length > 1 && (
+            <ul className="hs-job-list hs-job-list--keep-end">{reports.slice(1).map((report) => <SampleCard report={report} key={report.report_id} />)}</ul>
+          )}
+        </>
       )}
     </section>
+  );
+}
+
+/** The first public sample drawn as a small report: the figures and bars the report page leads with. */
+function SampleSpecimen({ report }: { report: PublicReportSummary }) {
+  const [detail, setDetail] = useState<Report | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getReport(report.report_id).then((value) => { if (active) setDetail(value); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [report.report_id]);
+
+  const summary = detail?.comment_analysis_summary;
+  const judged = summary?.succeeded ?? 0;
+  const split = summary?.group_hate_count !== undefined;
+  const groupPct = summary ? ratioPercent(split ? summary.group_hate_count ?? 0 : summary.hate_speech_count, judged) : report.hate_speech_ratio;
+  const insultPct = summary && split ? ratioPercent(summary.insult_count ?? 0, judged) : 0;
+  const categories = summary
+    ? Object.entries(summary.category_distribution).filter(([name]) => name !== "unclassified").sort((a, b) => b[1] - a[1]).slice(0, 4)
+    : [];
+  const maxCount = Math.max(1, ...categories.map(([, count]) => count));
+
+  return (
+    <article className="hs-specimen" aria-labelledby="specimen-title">
+      <header className="hs-specimen-head">
+        <span className="hs-thumb hs-thumb--sm">{report.thumbnail_url ? <img src={report.thumbnail_url} alt="" /> : <FileSearch size={24} aria-hidden />}</span>
+        <div className="hs-stack hs-stack--tight">
+          <Heading level={3} id="specimen-title" maxLines={2} wordBreak="break-word">{report.title}</Heading>
+          <Text type="supporting">{report.channel_title ?? report.youtube_video_id ?? "YouTube 영상"}, 댓글 {formatNumber(report.comments_collected)}개</Text>
+        </div>
+      </header>
+      <dl className="hs-stats">
+        <div><dt>{split ? "집단 혐오" : "혐오표현"}</dt><dd>{groupPct.toFixed(1)}%</dd></div>
+        {split && <div><dt>모욕·욕설</dt><dd>{insultPct.toFixed(1)}%</dd></div>}
+        {summary && <div><dt>판정한 댓글</dt><dd>{formatNumber(judged)}</dd></div>}
+      </dl>
+      <div className="hs-data-bar hs-data-bar--lg" role="img" aria-label={`${split ? "집단 혐오" : "혐오표현"} ${groupPct.toFixed(1)}%${split ? `, 모욕·욕설 ${insultPct.toFixed(1)}%` : ""}, 나머지는 혐오 아님`}>
+        <span className="is-hate" style={{ width: `${groupPct}%` }} />
+        {split && <span className="is-insult" style={{ width: `${insultPct}%` }} />}
+      </div>
+      {categories.length > 0 && (
+        <div className="hs-stack">
+          <Text type="label" as="div">많은 유형</Text>
+          <ul className="hs-specimen-cats">
+            {categories.map(([name, count]) => (
+              <li key={name}>
+                <span className="hs-category-name">{categoryLabel(name)}</span>
+                <span className="hs-category-bar"><span style={{ width: `${(count / maxCount) * 100}%` }} /></span>
+                <span className="hs-category-count">{formatNumber(count)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="hs-row">
+        <Button label="이 보고서 열기" href={`/reports/${report.report_id}`} />
+      </div>
+    </article>
   );
 }
 
@@ -280,6 +341,12 @@ function SampleCard({ report }: { report: PublicReportSummary }) {
   );
 }
 
+const STEPS = [
+  "영상의 댓글·답글과 공개 자막을 모읍니다.",
+  "댓글마다 혐오표현 유형 정의, 법령과 심의 기준(방송통신심의위원회·국가인권위원회 등), 비슷한 사례를 찾습니다.",
+  "선택한 AI 모델이 찾은 근거를 참고해 혐오 여부와 유형을 판정합니다. \"가벼운 모델(Jev)로 먼저 거르기\"를 켜면 Jev가 확실히 문제없는 댓글을 먼저 걸러내고, 나머지만 AI가 판정합니다.",
+];
+
 function HowItWorks() {
   const items = [
     { title: "세 가지 근거로 판단", body: "분류 기준, 법령과 심의 기준, 사람이 판정해 둔 비슷한 사례를 각각 찾아 판정 근거로 함께 보여줍니다." },
@@ -289,15 +356,29 @@ function HowItWorks() {
   return (
     <section className="hs-section" aria-labelledby="how-title">
       <Heading level={2} id="how-title">판정 방식</Heading>
-      <div className="hs-feature-list">
+      <dl className="hs-rows">
         {items.map((item) => (
-          <div key={item.title} className="hs-stack hs-stack--tight">
-            <Heading level={3}>{item.title}</Heading>
-            <Text type="supporting" as="p">{item.body}</Text>
+          <div key={item.title}>
+            <dt><Heading level={3}>{item.title}</Heading></dt>
+            <dd><Text type="supporting" as="p">{item.body}</Text></dd>
           </div>
         ))}
+      </dl>
+      <div className="hs-stack hs-steps-block">
+        <Heading level={3}>분석은 어떻게 처리되나요?</Heading>
+        <ol className="hs-rows hs-rows--steps">
+          {STEPS.map((step, index) => (
+            <li key={step}>
+              <span className="hs-step-no" aria-hidden>{index + 1}</span>
+              <Text type="supporting" as="p">{step}</Text>
+            </li>
+          ))}
+        </ol>
       </div>
-      <p className="hs-note">AI 판정은 법적 판단이 아니며, 작성자의 성향이나 의도를 진단하지 않습니다. 모을 수 있는 공개 데이터와 명시한 분류 기준 안에서만 해석해주세요.</p>
+      <p className="hs-note">정확도는 학습에 쓰지 않은 공개 데이터 970건(K-HATERS·BEEP)으로 잰 값이라 실제 YouTube 댓글에서는 다를 수 있습니다. AI 판정은 법적 판단이 아니며, 작성자의 성향이나 의도를 진단하지 않습니다. 모을 수 있는 공개 데이터와 명시한 분류 기준 안에서만 해석해주세요.</p>
+      <div className="hs-row">
+        <Button label="판정 방식 자세히" href="/rag-methodology" />
+      </div>
     </section>
   );
 }
