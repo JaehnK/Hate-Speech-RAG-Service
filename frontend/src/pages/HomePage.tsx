@@ -4,6 +4,7 @@ import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Spinner } from "@astryxdesign/core/Spinner";
+import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { FileSearch, Link as LinkIcon } from "lucide-react";
@@ -132,7 +133,19 @@ function AnalysisForm() {
   );
 }
 
+/** The two tiers that differ only by the Jev prefilter, if the server offers such a pair. */
+function jevPair(tiers: AnalysisTier[]): { on: AnalysisTier; off: AnalysisTier } | null {
+  const on = tiers.filter((tier) => tier.jev_prefilter);
+  const off = tiers.filter((tier) => !tier.jev_prefilter);
+  if (tiers.length !== 2 || on.length !== 1 || off.length !== 1 || on[0].model !== off[0].model) return null;
+  return { on: on[0], off: off[0] };
+}
+
+const costText = (tier: AnalysisTier) => (tier.usd_per_1000_comments === null ? "" : `댓글 1,000개당 약 $${tier.usd_per_1000_comments.toFixed(2)}`);
+
 export function TierPicker({ tiers, value, onChange, disabled }: { tiers: AnalysisTier[]; value?: string; onChange: (key: string) => void; disabled: boolean }) {
+  const pair = jevPair(tiers);
+  if (pair) return <JevToggle pair={pair} value={value} onChange={onChange} disabled={disabled} />;
   const accuracies = tiers.map((tier) => tier.benchmark_accuracy);
   const sameAccuracy = tiers.length > 1 && accuracies.every((value) => value !== null && value === accuracies[0]) ? accuracies[0] : null;
   const costs = tiers.map((tier) => tier.usd_per_1000_comments).filter((value): value is number => value !== null);
@@ -159,17 +172,52 @@ export function TierPicker({ tiers, value, onChange, disabled }: { tiers: Analys
         })}
       </div>
       {sameAccuracy !== null && <p className="hs-note">정확도는 두 방식 모두 {Math.round(sameAccuracy * 100)}%입니다.</p>}
-      <Collapsible defaultIsOpen={false} trigger={<Text type="label">분석은 어떻게 처리되나요?</Text>}>
-        <div className="hs-stack hs-collapsible-body">
-          <ol className="hs-list">
-            <li>영상의 댓글·답글과 공개 자막을 모읍니다.</li>
-            <li>댓글마다 혐오표현 유형 정의, 법령과 심의 기준(방송통신심의위원회·국가인권위원회 등), 비슷한 사례를 찾습니다.</li>
-            <li>선택한 AI 모델이 찾은 근거를 참고해 혐오 여부와 유형을 판정합니다. 절약 방식에서는 가벼운 모델(Jev)이 확실히 문제없는 댓글을 먼저 걸러내고, 나머지만 AI가 판정합니다.</li>
-          </ol>
-          <p className="hs-note">비용은 등록한 Anthropic 키로 청구되며, 댓글 길이에 따라 달라지는 추정치입니다. 정확도는 학습에 쓰지 않은 공개 데이터 970건(K-HATERS·BEEP)으로 잰 값이라 실제 YouTube 댓글에서는 다를 수 있습니다.</p>
-        </div>
-      </Collapsible>
+      <HowProcessed />
     </fieldset>
+  );
+}
+
+function JevToggle({ pair, value, onChange, disabled }: { pair: { on: AnalysisTier; off: AnalysisTier }; value?: string; onChange: (key: string) => void; disabled: boolean }) {
+  const isOn = value === pair.on.key;
+  const onCost = pair.on.usd_per_1000_comments;
+  const offCost = pair.off.usd_per_1000_comments;
+  const saving = onCost !== null && offCost ? Math.round((1 - onCost / offCost) * 100) : 0;
+  const description = isOn
+    ? `확실히 문제없는 댓글은 Jev가 먼저 걸러내고, 나머지만 AI가 판정합니다. ${costText(pair.on)}${saving > 0 ? ` (끌 때보다 약 ${saving}% 저렴)` : ""}`
+    : `모든 댓글을 AI가 판정합니다. ${costText(pair.off)}${saving > 0 ? ` · 켜면 약 ${saving}% 저렴해집니다` : ""}`;
+  const sameAccuracy = pair.on.benchmark_accuracy !== null && pair.on.benchmark_accuracy === pair.off.benchmark_accuracy;
+  return (
+    <div className="hs-stack">
+      <Text type="label" as="div">분석 방식</Text>
+      <div className="hs-jev-toggle">
+        <Switch
+          label="가벼운 모델(Jev)로 먼저 거르기"
+          value={isOn}
+          onChange={(checked) => onChange(checked ? pair.on.key : pair.off.key)}
+          isDisabled={disabled}
+          description={description}
+        />
+      </div>
+      <p className="hs-note">
+        {sameAccuracy ? `정확도는 켜도 꺼도 ${Math.round((pair.on.benchmark_accuracy ?? 0) * 100)}%로 같습니다. ` : ""}판정 모델: {pair.off.model_label}
+      </p>
+      <HowProcessed />
+    </div>
+  );
+}
+
+function HowProcessed() {
+  return (
+    <Collapsible defaultIsOpen={false} trigger={<Text type="label">분석은 어떻게 처리되나요?</Text>}>
+      <div className="hs-stack hs-collapsible-body">
+        <ol className="hs-list">
+          <li>영상의 댓글·답글과 공개 자막을 모읍니다.</li>
+          <li>댓글마다 혐오표현 유형 정의, 법령과 심의 기준(방송통신심의위원회·국가인권위원회 등), 비슷한 사례를 찾습니다.</li>
+          <li>선택한 AI 모델이 찾은 근거를 참고해 혐오 여부와 유형을 판정합니다. "가벼운 모델(Jev)로 먼저 거르기"를 켜면 Jev가 확실히 문제없는 댓글을 먼저 걸러내고, 나머지만 AI가 판정합니다.</li>
+        </ol>
+        <p className="hs-note">비용은 등록한 Anthropic 키로 청구되며, 댓글 길이에 따라 달라지는 추정치입니다. 정확도는 학습에 쓰지 않은 공개 데이터 970건(K-HATERS·BEEP)으로 잰 값이라 실제 YouTube 댓글에서는 다를 수 있습니다.</p>
+      </div>
+    </Collapsible>
   );
 }
 

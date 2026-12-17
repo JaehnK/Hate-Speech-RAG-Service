@@ -31,6 +31,18 @@
   /* Home record band: one step off the page surface, lighter than the shell bar so it reads as content. */
   --hs-band-surface: light-dark(#f8f8f8, #212121);
 
+  /*
+   * Inset "wells": places content is poured into (text field, bar tracks, the graph
+   * and flowchart stages, the prompt block). light-dark() takes colors only, so the
+   * two tones are tokens and the shadows below are built from them.
+   * Shade = the dark top inner edge; lip = the faint lit bottom edge.
+   */
+  --hs-well-shade: light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.65));
+  --hs-well-lip: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.08));
+  --hs-shadow-well: inset 0 2px 4px -1px var(--hs-well-shade), inset 0 -1px 0 var(--hs-well-lip);
+  --hs-shadow-well-deep: inset 0 3px 10px -2px var(--hs-well-shade), inset 0 -1px 0 var(--hs-well-lip);
+  --hs-shadow-well-thin: inset 0 1px 2px var(--hs-well-shade);
+
   --hs-page-width: 1120px;
   --hs-gutter: var(--spacing-8);
 }
@@ -70,6 +82,17 @@ body {
 /* ---------- Astryx parts, app-wide ---------- */
 
 .astryx-text-input:not(:focus-within) { border-color: var(--hs-field-edge); }
+/* Field well. Astryx draws its hover and focus rings as inset box-shadows too, and this
+   unlayered rule outranks them, so each state restates its ring next to the well. */
+.astryx-text-input { box-shadow: var(--hs-shadow-well); }
+.astryx-text-input:hover:not(:focus-within) { box-shadow: var(--hs-shadow-well), inset 0 0 0 2px color-mix(in srgb, var(--color-border-emphasized) 30%, transparent); }
+.astryx-text-input:focus-within { box-shadow: var(--hs-shadow-well), inset 0 0 0 2px var(--color-accent-muted); }
+
+/* Bar tracks: the shade is an overlay so it also falls across the filled part. */
+.astryx-progress-bar-track, .hs-data-bar, .hs-category-bar { position: relative; }
+.astryx-progress-bar-track::after, .hs-data-bar::after, .hs-category-bar::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: var(--hs-shadow-well-thin);
+}
 /* Text-only disclosure triggers still get an app-sized hit target. */
 .astryx-collapsible-trigger { min-height: var(--spacing-10); }
 
@@ -171,6 +194,7 @@ body {
 .hs-band { background: var(--hs-band-surface); border-top: 1px solid var(--color-border); }
 .hs-page--band { min-height: 0; padding-top: var(--spacing-10); }
 .hs-collapsible-body { padding-top: var(--spacing-2); }
+.hs-jev-toggle { padding: var(--spacing-4); border: 1px solid var(--color-border-emphasized); border-radius: var(--radius-container); }
 .hs-tier-picker { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--spacing-3); }
 .hs-tier-picker legend { padding: 0; margin-bottom: var(--spacing-2); }
 .hs-tier-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--spacing-3); }
@@ -253,7 +277,7 @@ body {
 /* ---------- Network ---------- */
 
 .hs-network { display: flex; flex-wrap: wrap; gap: var(--spacing-6); align-items: flex-start; }
-.hs-network-stage { position: relative; flex: 999 1 520px; min-width: 0; height: 540px; border-radius: var(--radius-container); background: var(--color-background-muted); overflow: hidden; }
+.hs-network-stage { position: relative; flex: 999 1 520px; min-width: 0; height: 540px; border-radius: var(--radius-container); background: var(--color-background-muted); overflow: hidden; border: 1px solid var(--color-border); box-shadow: var(--hs-shadow-well-deep); }
 .hs-network-canvas { position: absolute; inset: 0; }
 .hs-network-controls { position: absolute; top: var(--spacing-3); right: var(--spacing-3); display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: var(--radius-container); background: var(--color-background-surface); box-shadow: var(--shadow-low); }
 .hs-network-hint { position: absolute; left: var(--spacing-3); bottom: var(--spacing-3); color: var(--color-text-secondary); font-size: var(--font-size-sm); pointer-events: none; }
@@ -281,11 +305,11 @@ body {
 @media (max-width: 900px) { .hs-definitions > div { grid-template-columns: 1fr; } }
 .hs-prompt { border: 1px solid var(--color-border); border-radius: var(--radius-container); }
 .hs-prompt summary { cursor: pointer; padding: var(--spacing-3) var(--spacing-4); font-weight: var(--font-weight-semibold); display: flex; gap: var(--spacing-2); align-items: baseline; flex-wrap: wrap; }
-.hs-prompt pre { margin: 0; padding: var(--spacing-4); max-height: 480px; overflow: auto; border-top: 1px solid var(--color-border); background: var(--color-background-muted); font-family: var(--font-family-code); font-size: var(--text-code-size); line-height: 1.6; white-space: pre-wrap; }
+.hs-prompt pre { margin: 0; padding: var(--spacing-4); max-height: 480px; overflow: auto; border-top: 1px solid var(--color-border); background: var(--color-background-muted); box-shadow: var(--hs-shadow-well); font-family: var(--font-family-code); font-size: var(--text-code-size); line-height: 1.6; white-space: pre-wrap; }
 
 /* Flowchart (RagPipelineFlow) */
 .rag-flow-wrap { display: flex; flex-direction: column; gap: var(--spacing-2); }
-.rag-flow-scroll { overflow-x: auto; border-radius: var(--radius-container); background: var(--color-background-muted); }
+.rag-flow-scroll { overflow-x: auto; border-radius: var(--radius-container); background: var(--color-background-muted); border: 1px solid var(--color-border); box-shadow: var(--hs-shadow-well-deep); }
 .rag-flow-scroll:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .rag-flowchart { display: block; min-width: 880px; width: 100%; height: auto; font-family: var(--font-family-body); }
 .flow-phase rect { fill: var(--color-background-surface); stroke: var(--color-border); }
