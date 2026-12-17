@@ -91,6 +91,7 @@ export function ReportPage() {
         <Banner status="warning" title="일부 단계를 건너뛰었습니다" description="아래 결과는 모을 수 있었던 데이터만으로 만든 것입니다." />
       )}
 
+      {report.is_public_sample && <p className="hs-note">공개 샘플은 작성자를 실제 계정과 연결되지 않는 가명으로 보여줍니다. 같은 작성자는 모든 공개 샘플에서 같은 이름으로 나옵니다.</p>}
       <Overview report={report} onCategory={(category) => { setFilter({ kind: "category", value: category }); document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
       <CommentsSection reportId={reportId} report={report} filter={filter} onClearFilter={() => setFilter(null)} />
       <ScriptSection reportId={reportId} report={report} />

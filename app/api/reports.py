@@ -60,6 +60,7 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
             "status": report.status,
             "title": report.title,
             "created_at": report.created_at,
+            "is_public_sample": report.is_public_sample,
             **(pseudonymizer.report_payload(report.payload) if report.is_public_sample else report.payload),
             "links": {
                 "comments": f"/api/reports/{report.id}/comments",
