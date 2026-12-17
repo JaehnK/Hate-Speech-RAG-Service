@@ -1,8 +1,16 @@
-/* Hallmark · checked: 2026-11-23 · genre: modern-minimal (inferred) · shape: app screen
+/* Hallmark · checked: 2026-12-17 · genre: modern-minimal (inferred) · shape: app screen (app), Stack (/)
+ * redesign: full (/) · theme: custom (brand) · idea: "the sample report seen through the scope" · vibe: "a calm, exact research instrument"
+ * look: ground #182442 navy, from the logo; ink white on navy, Astryx neutral below; accent none past the brand, data red and orange only for judgements; faces Figtree + IBM Plex Sans KR (kept)
+ * hero: Settled (/), the brand navy band with the wordmark, one sentence and the analysis form · signature: the first public sample drawn as a small report
+ * reference: upleat.com (dark and light bands, hairline rows, large set figures), its neon accent and coordinate ornaments left out
+ * hero-review: skipped (hero and sections built in one pass) · finish-review: subagent · 8 findings · 7 resolved 1 partial (5: at 1280x800 the sample figures sit ~40px under the fold, pushed by the larger section head and the 64px colour-change room that 78 and 59 asked for) · gap: none
  * floor: 0 FAIL · fixed: 19, 34, 39a, 39b, 40, 63, 24b, 26b, 75, F3, F26 · dismissed: 54 (Heading renders h2), 73 (text inside the scrollable script list and prompt box), 39b on input (inner field of a 36px control), kept #_r_k_ (React useId on the reply-graph checkbox; nothing reads it) · structural: printed (8, 58, 77, 79)
- * built: the project · redesign: polish · v2.0.0 */
+ * built: the project · redesign: full (/), polish (app screens) · v2.0.0 */
 /* Hallmark · waive 39b · the measured 28px and 20px are inner parts of 36px Astryx controls (segmented track, text field) · the visible control and its hit area sit inside the 32 to 40px app range */
 /* Hallmark · reworded "YouTube 영상의 혐오표현을 근거와 함께 분석합니다" to "HateScope" · the owner asked the hero to lead with the service name */
+/* Hallmark · dropped #_r_e_, button[type=button] · the "분석은 어떻게 처리되나요?" disclosure left the form at the owner's request; its steps stand open under 판정 방식 */
+/* Hallmark · waive 71 · .hs-rows sets each h3 beside its text in a two-column hairline row · the space under the head is the row's own height, not a gap */
+/* Hallmark · dismissed 54 (Astryx Heading renders the h2), F19 (the fourth weight, 500, is Astryx's own label weight) */
 /* Hallmark · dropped #_r_k_ · a React useId on the reply-graph checkbox that renumbers itself; the checkbox stays and nothing reads the id */
 
 /*
@@ -28,8 +36,6 @@
   /* Text field edge: 3:1 against the surface (the neutral border is 1.5:1). */
   --hs-field-edge: light-dark(#8f8f8f, #7a7a7a);
 
-  /* Home record band: one step off the page surface, lighter than the shell bar so it reads as content. */
-  --hs-band-surface: light-dark(#f8f8f8, #212121);
 
   /*
    * Inset "wells": places content is poured into (text field, bar tracks, the graph
@@ -42,6 +48,17 @@
   --hs-shadow-well: inset 0 2px 4px -1px var(--hs-well-shade), inset 0 -1px 0 var(--hs-well-lip);
   --hs-shadow-well-deep: inset 0 3px 10px -2px var(--hs-well-shade), inset 0 -1px 0 var(--hs-well-lip);
   --hs-shadow-well-thin: inset 0 1px 2px var(--hs-well-shade);
+
+  /* Brand navy, from the logo (public/favicon.svg). The home's first screen stands on it. */
+  --hs-brand-ground: #182442;
+  /* Tones of the navy band: surfaces a step lit off it, edges and wells drawn in white or black. */
+  --hs-brand-surface: #22305a;
+  --hs-brand-muted: #1d2a4f;
+  --hs-brand-edge: rgb(255 255 255 / 0.12);
+  --hs-brand-edge-strong: rgb(255 255 255 / 0.30);
+  --hs-brand-field-edge: rgb(255 255 255 / 0.45);
+  --hs-brand-well-shade: rgb(0 0 0 / 0.45);
+  --hs-brand-well-lip: rgb(255 255 255 / 0.06);
 
   --hs-page-width: 1120px;
   --hs-gutter: var(--spacing-8);
@@ -191,9 +208,7 @@ body {
 .hs-analysis-form { display: flex; flex-direction: column; gap: var(--spacing-5); }
 /* Home is two bands: the tool on the page surface, then the record on a full-width muted band. */
 .hs-page--lead { min-height: 0; padding-bottom: var(--spacing-10); }
-.hs-band { background: var(--hs-band-surface); border-top: 1px solid var(--color-border); }
 .hs-page--band { min-height: 0; padding-top: var(--spacing-10); }
-.hs-collapsible-body { padding-top: var(--spacing-2); }
 .hs-jev-toggle { padding: var(--spacing-4); border: 1px solid var(--color-border-emphasized); border-radius: var(--radius-container); }
 .hs-tier-picker { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--spacing-3); }
 .hs-tier-picker legend { padding: 0; margin-bottom: var(--spacing-2); }
@@ -207,8 +222,60 @@ body {
 .hs-tier-picker:disabled .hs-tier-option { cursor: not-allowed; background: var(--color-background-muted); background-image: none; border-color: var(--color-border); box-shadow: none; color: var(--color-text-disabled); }
 .hs-tier-picker:disabled .hs-tier-option * { color: inherit; }
 .hs-tier-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--spacing-2); }
-.hs-feature-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--spacing-6); }
-.hs-feature-list > div { padding-top: var(--spacing-3); border-top: 1px solid var(--color-border); }
+
+/* ---------- Home ---------- */
+
+/*
+ * Theme block: the first screen is the brand navy, and color-scheme: dark makes every
+ * Astryx token inside resolve its dark value, so the field, switch and buttons need no
+ * restyle. The surfaces are set a step off the navy so they read as lit from it.
+ */
+.hs-navy {
+  color-scheme: dark;
+  --color-background-surface: var(--hs-brand-surface);
+  --color-background-muted: var(--hs-brand-muted);
+  --color-border: var(--hs-brand-edge);
+  --color-border-emphasized: var(--hs-brand-edge-strong);
+  --hs-field-edge: var(--hs-brand-field-edge);
+  --hs-well-shade: var(--hs-brand-well-shade);
+  --hs-well-lip: var(--hs-brand-well-lip);
+  background: var(--hs-brand-ground);
+  color: var(--color-text-primary);
+}
+.hs-navy--top { border-radius: var(--radius-page) var(--radius-page) 0 0; }
+.hs-navy .hs-page { padding-top: var(--spacing-10); padding-bottom: var(--spacing-10); }
+.hs-navy .hs-hero { padding-top: 0; }
+.hs-navy .hs-logo { border-radius: var(--radius-container); }
+
+.hs-specimen { display: flex; flex-direction: column; gap: var(--spacing-5); padding: var(--spacing-6); border: 1px solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-surface); }
+.hs-specimen-head { display: flex; align-items: center; gap: var(--spacing-4); }
+.hs-specimen-head > .hs-stack { flex: 1 1 auto; min-width: 0; }
+.hs-specimen .hs-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--spacing-3); }
+.hs-specimen-cats { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--spacing-2); }
+.hs-specimen-cats li { display: grid; grid-template-columns: minmax(0, 14em) minmax(60px, 1fr) auto; align-items: center; gap: var(--spacing-3); }
+
+.hs-rows { margin: 0; display: flex; flex-direction: column; border-top: 1px solid var(--color-border); }
+.hs-rows > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--spacing-6); padding: var(--spacing-5) 0; border-bottom: 1px solid var(--color-border); }
+.hs-rows dt, .hs-rows dd { margin: 0; min-width: 0; }
+.hs-rows dd p { margin: 0; }
+@media (max-width: 600px) { .hs-rows > div { grid-template-columns: minmax(0, 1fr); gap: var(--spacing-1); } }
+
+/* One label ink on the navy: field and switch labels in primary, only descriptions and notes in grey. */
+.hs-navy .astryx-field-label { color: var(--color-text-primary); }
+/* Sizes on the home: figures set large, section heads and row names well above the body (78). */
+.hs-specimen .hs-stats dd { font-size: var(--font-size-5xl); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.hs-specimen-cats .hs-category-count { justify-self: end; }
+.hs-page--band .hs-section > h2, .hs-page--band .hs-section-header > h2 { font-size: var(--font-size-4xl); }
+.hs-rows dt .astryx-heading { font-size: var(--font-size-3xl); }
+/* Room where the colour changes (59) and above the steps head (71). */
+.hs-page--band { padding-top: calc(var(--spacing-8) * 2); }
+.hs-navy .hs-page--band { padding-top: calc(var(--spacing-8) * 2); padding-bottom: calc(var(--spacing-8) * 2); }
+.hs-steps-block { margin-top: var(--spacing-10); }
+.hs-rows--steps { padding: 0; list-style: none; }
+.hs-rows--steps > li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--spacing-6); padding: var(--spacing-4) 0; border-bottom: 1px solid var(--color-border); }
+.hs-rows--steps p { margin: 0; }
+.hs-step-no { font-size: var(--font-size-3xl); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; line-height: 1; }
+@media (max-width: 600px) { .hs-rows--steps > li { grid-template-columns: minmax(0, 1fr); gap: var(--spacing-1); } }
 
 /* ---------- Job ---------- */
 

@@ -119,6 +119,8 @@ describe("analysis tier picker", () => {
     expect(html).toContain("Claude Haiku 4.5");
     expect(html).toContain("정확도 75%");
     expect(html).toContain("댓글 1,000개당 약 $6.20");
-    expect(html).toContain("분석은 어떻게 처리되나요?");
+    // The process steps moved to the home's 판정 방식 section; the picker keeps only the cost line.
+    expect(html).toContain("비용은 등록한 Anthropic 키로 청구되며");
+    expect(html).not.toContain("분석은 어떻게 처리되나요?");
   });
 });
