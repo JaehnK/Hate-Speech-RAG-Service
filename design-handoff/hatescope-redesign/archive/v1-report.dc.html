@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>HateScope 보고서</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@500;600&display=swap">
+<style>
+body{margin:0;background:#FBFCFA;word-break:keep-all}
+a{color:#17302A}a:hover{color:#3F6357}
+summary{cursor:pointer}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #17302A;outline-offset:3px}
+</style>
+</helmet>
+<div style="background: #FBFCFA; color: #17302A; font-family: 'IBM Plex Sans KR', sans-serif; font-size: 16px; line-height: 1.65">
+<header style="border-bottom: 1px solid #D3DAD6">
+<div style="max-width: 1120px; margin: 0 auto; padding: 14px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 44px"><svg viewBox="0 0 326 64" role="img" aria-label="HateScope" style="height: 34px; width: auto"><path fill="#17302A" d="M4 8H48V48H18L4 58Z"></path><path fill="#FFFFFF" d="M12 18H40V24H12Z"></path><path fill="#C8643C" d="M12 33H62V40H12Z"></path><path fill="#17302A" transform="translate(78 44)" d="M2.21 0V-1.47L8.83 -2.07H9.98L16.74 -1.47V0ZM6.67 0Q6.76 -3.91 6.76 -7.84Q6.76 -11.78 6.76 -15.73V-18.08Q6.76 -22.03 6.76 -25.97Q6.76 -29.9 6.67 -33.81H12.42Q12.33 -29.95 12.3 -25.99Q12.28 -22.03 12.28 -18.08V-16.84Q12.28 -12.1 12.3 -8.03Q12.33 -3.96 12.42 0ZM9.52 -16.61V-18.22H30.08V-16.61ZM22.82 0V-1.47L29.53 -2.07H30.68L37.31 -1.47V0ZM27.14 0Q27.23 -3.91 27.25 -7.98Q27.28 -12.05 27.28 -16.84V-18.08Q27.28 -22.03 27.25 -25.97Q27.23 -29.9 27.14 -33.81H32.89Q32.84 -29.95 32.82 -25.99Q32.8 -22.03 32.8 -18.08V-15.73Q32.8 -11.82 32.82 -7.89Q32.84 -3.96 32.89 0ZM2.21 -32.38V-33.81H16.74V-32.38L9.98 -31.79H8.83ZM22.82 -32.38V-33.81H37.31V-32.38L30.68 -31.79H29.53ZM47.81 0.74Q45 0.74 43.16 -0.87Q41.32 -2.48 41.32 -5.38Q41.32 -7.27 42.15 -8.72Q42.98 -10.17 44.93 -11.32Q46.89 -12.47 50.15 -13.39Q52.04 -13.94 54.25 -14.51Q56.46 -15.09 58.3 -15.5V-14.35Q56.46 -13.89 54.59 -13.36Q52.73 -12.83 51.35 -12.33Q48.68 -11.32 47.44 -9.77Q46.2 -8.23 46.2 -6.12Q46.2 -4 47.3 -2.94Q48.41 -1.89 50.15 -1.89Q51.03 -1.89 51.95 -2.25Q52.87 -2.62 54.06 -3.56Q55.26 -4.51 56.87 -6.21L57.47 -3.86H56.09Q54.71 -2.39 53.51 -1.36Q52.32 -0.32 50.96 0.21Q49.6 0.74 47.81 0.74ZM60.41 0.69Q58.2 0.69 57.05 -0.69Q55.9 -2.07 55.67 -4.42V-4.55V-17.11Q55.67 -19.6 55.17 -20.98Q54.66 -22.36 53.56 -22.91Q52.45 -23.46 50.66 -23.46Q49.42 -23.46 48.13 -23.14Q46.84 -22.82 45.23 -22.08L47.72 -23.28L47.16 -19.69Q47.03 -18.03 46.27 -17.34Q45.51 -16.65 44.5 -16.65Q42.47 -16.65 42.01 -18.58Q42.56 -21.53 45.21 -23.25Q47.85 -24.98 52.27 -24.98Q56.64 -24.98 58.66 -22.95Q60.69 -20.93 60.69 -16.38V-4.6Q60.69 -2.76 61.15 -2.09Q61.61 -1.43 62.44 -1.43Q62.99 -1.43 63.45 -1.73Q63.91 -2.02 64.51 -2.81L65.24 -2.12Q64.46 -0.69 63.29 0Q62.11 0.69 60.41 0.69ZM72.62 -22.49V-24.24H81.45V-22.49ZM76.2 0.74Q73.12 0.74 71.56 -0.85Q69.99 -2.44 69.99 -5.8Q69.99 -6.99 70.02 -7.96Q70.04 -8.92 70.04 -10.26V-22.49H65.76V-23.92L71.01 -24.38L70.13 -23.74L71.97 -31.56H75.33L75.19 -23.51V-23V-5.57Q75.19 -3.54 76 -2.62Q76.8 -1.7 78.27 -1.7Q79.24 -1.7 80 -2.02Q80.76 -2.35 81.68 -2.99L82.37 -2.21Q81.4 -0.78 79.88 -0.02Q78.37 0.74 76.2 0.74ZM96.6 0.74Q93.01 0.74 90.23 -0.74Q87.44 -2.21 85.86 -5.08Q84.27 -7.96 84.27 -12.14Q84.27 -16.15 85.95 -19.02Q87.63 -21.9 90.36 -23.44Q93.1 -24.98 96.23 -24.98Q99.45 -24.98 101.7 -23.67Q103.96 -22.36 105.11 -20.12Q106.26 -17.89 106.26 -15.09Q106.26 -13.43 105.98 -12.28H86.57V-13.8H99.03Q100.37 -13.8 100.85 -14.54Q101.33 -15.27 101.33 -16.97Q101.33 -19.96 99.93 -21.71Q98.53 -23.46 96.04 -23.46Q94.3 -23.46 92.87 -22.26Q91.44 -21.07 90.59 -18.68Q89.74 -16.28 89.74 -12.74Q89.74 -8.97 90.82 -6.58Q91.9 -4.19 93.84 -3.06Q95.77 -1.93 98.21 -1.93Q100.64 -1.93 102.39 -2.83Q104.14 -3.73 105.43 -5.38L106.21 -4.74Q104.74 -2.16 102.3 -0.71Q99.86 0.74 96.6 0.74ZM120.25 0.83Q117.4 0.83 114.69 0.07Q111.97 -0.69 110.13 -1.89L110.41 -9.15H112.62L114.6 -0.92L112.07 -2.07L111.65 -3.68Q113.91 -2.07 115.65 -1.52Q117.4 -0.97 119.79 -0.97Q123.38 -0.97 125.5 -2.6Q127.61 -4.23 127.61 -7.31Q127.61 -8.92 127.04 -10.12Q126.46 -11.32 125.18 -12.28Q123.89 -13.25 121.59 -14.17L119.56 -15.04Q115.29 -16.93 113.03 -19.34Q110.78 -21.76 110.78 -25.53Q110.78 -28.52 112.27 -30.54Q113.77 -32.57 116.37 -33.6Q118.97 -34.64 122.19 -34.64Q124.85 -34.64 126.99 -33.97Q129.13 -33.3 130.93 -32.11L130.65 -25.16H128.4L126.51 -33.03L129.18 -31.88L129.45 -30.18Q127.57 -31.69 126.12 -32.29Q124.67 -32.89 122.74 -32.89Q119.61 -32.89 117.61 -31.37Q115.61 -29.85 115.61 -27Q115.61 -24.47 117.06 -22.98Q118.51 -21.48 121.08 -20.33L123.29 -19.37Q126.79 -17.89 128.81 -16.4Q130.83 -14.9 131.69 -13.13Q132.54 -11.36 132.54 -8.88Q132.54 -5.98 131.06 -3.79Q129.59 -1.61 126.83 -0.39Q124.07 0.83 120.25 0.83ZM148.14 0.74Q144.74 0.74 142.03 -0.74Q139.31 -2.21 137.75 -5.01Q136.18 -7.82 136.18 -11.78Q136.18 -16.05 137.96 -19Q139.73 -21.94 142.65 -23.46Q145.57 -24.98 148.97 -24.98Q151.23 -24.98 153.09 -24.15Q154.95 -23.32 156.19 -21.85Q157.44 -20.38 157.85 -18.45Q157.34 -16.51 155.46 -16.51Q154.35 -16.51 153.57 -17.23Q152.79 -17.94 152.65 -19.64L151.69 -23.83L154.45 -21.9Q153.11 -22.72 151.94 -23.09Q150.77 -23.46 149.48 -23.46Q147.27 -23.46 145.48 -22.13Q143.68 -20.79 142.67 -18.35Q141.66 -15.92 141.66 -12.47Q141.66 -7.45 144.03 -4.69Q146.4 -1.93 150.21 -1.93Q152.28 -1.93 154.01 -2.78Q155.73 -3.63 157.11 -5.29L157.9 -4.69Q156.29 -2.02 153.99 -0.64Q151.69 0.74 148.14 0.74ZM173.32 0.74Q169.96 0.74 167.23 -0.78Q164.49 -2.3 162.88 -5.2Q161.27 -8.1 161.27 -12.19Q161.27 -16.28 162.95 -19.14Q164.63 -21.99 167.39 -23.48Q170.15 -24.98 173.32 -24.98Q176.54 -24.98 179.3 -23.51Q182.06 -22.03 183.74 -19.18Q185.42 -16.33 185.42 -12.19Q185.42 -8.05 183.81 -5.18Q182.2 -2.3 179.46 -0.78Q176.72 0.74 173.32 0.74ZM173.32 -0.78Q176.4 -0.78 178.13 -3.66Q179.85 -6.53 179.85 -12.1Q179.85 -17.71 178.13 -20.59Q176.4 -23.46 173.32 -23.46Q170.28 -23.46 168.56 -20.59Q166.83 -17.71 166.83 -12.1Q166.83 -6.53 168.56 -3.66Q170.28 -0.78 173.32 -0.78ZM188.79 11.91V10.63L193.85 10.17H196.7L201.81 10.63V11.91ZM192.38 11.91Q192.42 10.17 192.45 8.23Q192.47 6.3 192.49 4.39Q192.52 2.48 192.52 0.87V-13.75Q192.52 -16.1 192.49 -17.83Q192.47 -19.55 192.38 -21.21L188.56 -21.48V-22.63L196.7 -24.89L197.3 -24.47L197.62 -20.7L197.71 -20.42V-3.54L197.62 -2.99V0.87Q197.62 2.44 197.65 4.35Q197.67 6.26 197.69 8.21Q197.71 10.17 197.76 11.91ZM204.66 0.74Q202.5 0.74 200.5 -0.28Q198.5 -1.29 196.79 -3.68H196.2L196.98 -4.65Q198.45 -3.04 199.83 -2.46Q201.21 -1.89 202.96 -1.89Q204.89 -1.89 206.41 -2.88Q207.93 -3.86 208.82 -6.16Q209.72 -8.46 209.72 -12.24Q209.72 -17.62 207.93 -20.03Q206.13 -22.45 203.19 -22.45Q201.62 -22.45 200.11 -21.76Q198.59 -21.07 196.7 -18.91L196.1 -19.87H196.56Q198.31 -22.59 200.64 -23.78Q202.96 -24.98 205.49 -24.98Q208.29 -24.98 210.5 -23.46Q212.71 -21.94 214 -19.11Q215.29 -16.28 215.29 -12.33Q215.29 -8.28 213.88 -5.36Q212.48 -2.44 210.09 -0.85Q207.7 0.74 204.66 0.74ZM231.17 0.74Q227.58 0.74 224.8 -0.74Q222.02 -2.21 220.43 -5.08Q218.84 -7.96 218.84 -12.14Q218.84 -16.15 220.52 -19.02Q222.2 -21.9 224.94 -23.44Q227.67 -24.98 230.8 -24.98Q234.02 -24.98 236.28 -23.67Q238.53 -22.36 239.68 -20.12Q240.83 -17.89 240.83 -15.09Q240.83 -13.43 240.55 -12.28H221.14V-13.8H233.61Q234.94 -13.8 235.43 -14.54Q235.91 -15.27 235.91 -16.97Q235.91 -19.96 234.51 -21.71Q233.1 -23.46 230.62 -23.46Q228.87 -23.46 227.44 -22.26Q226.02 -21.07 225.17 -18.68Q224.32 -16.28 224.32 -12.74Q224.32 -8.97 225.4 -6.58Q226.48 -4.19 228.41 -3.06Q230.34 -1.93 232.78 -1.93Q235.22 -1.93 236.97 -2.83Q238.71 -3.73 240 -5.38L240.78 -4.74Q239.31 -2.16 236.87 -0.71Q234.44 0.74 231.17 0.74Z"></path></svg></a>
+<a href="Main.dc.html" style="text-decoration: none; padding: 10px 0">새 분석</a>
+<button type="button" style="margin-left: auto; min-height: 44px; padding: 0 18px; font: inherit; font-weight: 500; color: #17302A; background: transparent; border: 1px solid #17302A; border-radius: 4px">Google 로그인</button>
+</div>
+</header>
+<main style="max-width: 1120px; margin: 0 auto; padding: 48px 32px 80px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px">
+<div>
+<h1 style="margin: 0; font-family: 'Noto Serif KR', serif; font-weight: 600; font-size: clamp(28px, 4vw, 40px); line-height: 1.35">PD수첩 10분 컷</h1>
+<div style="margin-top: 6px; color: #4B5B56">MBC PD수첩 · 2026. 11. 20. 분석 · 댓글과 답글 1,301개</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" style="min-height: 44px; padding: 0 16px; font: inherit; font-weight: 500; color: #17302A; background: #FFFFFF; border: 1px solid #7C8A85; border-radius: 4px">HTML 내려받기</button>
+<button type="button" style="min-height: 44px; padding: 0 16px; font: inherit; font-weight: 500; color: #17302A; background: #FFFFFF; border: 1px solid #7C8A85; border-radius: 4px">Excel 내려받기</button>
+</div>
+</div>
+<nav aria-label="보고서 목차" style="display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 32px; border-top: 1px solid #17302A; border-bottom: 1px solid #D3DAD6">
+<a href="#summary" style="padding: 12px 0; font-weight: 600; text-decoration: none">요약</a>
+<a href="#comments" style="padding: 12px 0; text-decoration: none">댓글 777</a>
+<a href="#captions" style="padding: 12px 0; text-decoration: none">자막 2</a>
+<a href="#replies" style="padding: 12px 0; text-decoration: none">답글 관계</a>
+</nav>
+
+<section id="summary" style="padding: 48px 0 64px; display: flex; flex-wrap: wrap; gap: 48px 72px">
+<div style="flex: 1 1 500px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<h2 style="margin: 0; font-size: 19px; font-weight: 600">판정 분포</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 28px 36px">
+<svg viewBox="0 0 200 200" role="img" aria-label="집단 혐오 28.2%, 모욕·욕설 31.6%, 혐오 아님 40.2%" style="width: 260px; height: 260px; flex: none">
+<g transform="rotate(-90 100 100)" fill="none" stroke-width="28">
+<circle cx="100" cy="100" r="80" pathLength="100" stroke="#94391E" stroke-dasharray="27.6 72.4" opacity="{{ oGroup }}"></circle>
+<circle cx="100" cy="100" r="80" pathLength="100" stroke="#DF9A77" stroke-dasharray="31 69" stroke-dashoffset="-28.2" opacity="{{ oInsult }}"></circle>
+<circle cx="100" cy="100" r="80" pathLength="100" stroke="#CBD4CF" stroke-dasharray="39.6 60.4" stroke-dashoffset="-59.8" opacity="{{ oNone }}"></circle>
+</g>
+<text x="100" y="102" text-anchor="middle" fill="#17302A" font-size="32" font-weight="600">{{ centerValue }}</text>
+<text x="100" y="124" text-anchor="middle" fill="#4B5B56" font-size="13">{{ centerLabel }}</text>
+</svg>
+<div style="flex: 1 1 200px; display: flex; flex-direction: column">
+<button type="button" onClick="{{ pickGroup }}" aria-pressed="{{ isGroup }}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 4px; font: inherit; color: #17302A; text-align: left; background: transparent; border: 0; border-bottom: 1px solid #D3DAD6"><span style="width: 14px; height: 14px; background: #94391E"></span><span>집단 혐오</span><span style="margin-left: auto; font-weight: 600">28.2%</span></button>
+<button type="button" onClick="{{ pickInsult }}" aria-pressed="{{ isInsult }}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 4px; font: inherit; color: #17302A; text-align: left; background: transparent; border: 0; border-bottom: 1px solid #D3DAD6"><span style="width: 14px; height: 14px; background: #DF9A77"></span><span>모욕·욕설</span><span style="margin-left: auto; font-weight: 600">31.6%</span></button>
+<button type="button" onClick="{{ pickNone }}" aria-pressed="{{ isNone }}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 4px; font: inherit; color: #17302A; text-align: left; background: transparent; border: 0; border-bottom: 1px solid #D3DAD6"><span style="width: 14px; height: 14px; background: #CBD4CF"></span><span>혐오 아님</span><span style="margin-left: auto; font-weight: 600">40.2%</span></button>
+</div>
+</div>
+<p style="margin: 0; font-size: 15px; color: #4B5B56">판정을 마친 댓글 1,300개 기준이며, 판정에 실패한 1개는 뺐습니다.</p>
+</div>
+<div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<h2 style="margin: 0; font-size: 19px; font-weight: 600">유형별 댓글 수</h2>
+<div style="display: flex; flex-direction: column; gap: 14px">
+<sc-for list="{{ types }}" as="t" hint-placeholder-count="6">
+<div><div style="display: flex; justify-content: space-between; gap: 12px"><span>{{ t.name }}</span><span style="font-weight: 600">{{ t.count }}</span></div><div style="height: 8px; margin-top: 4px; background: #E6EBE8"><div style="height: 8px; background: #3F6357; width: {{ t.width }}"></div></div></div>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 15px; color: #4B5B56">한 댓글에 유형이 여러 개 붙을 수 있어 합계가 777보다 큽니다.</p>
+</div>
+</section>
+
+<section id="comments" style="padding: 48px 0 64px; border-top: 1px solid #D3DAD6">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<h2 style="margin: 0; font-family: 'Noto Serif KR', serif; font-weight: 600; font-size: 28px">혐오·모욕 댓글</h2>
+<div style="display: flex; align-items: center; gap: 16px"><span>{{ filterLabel }}</span><sc-if value="{{ filtered }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ clear }}" style="min-height: 44px; padding: 0 14px; font: inherit; color: #17302A; background: transparent; border: 1px solid #7C8A85; border-radius: 4px">전체 보기</button></sc-if></div>
+</div>
+<div style="margin-top: 20px">
+<sc-if value="{{ showGroup }}" hint-placeholder-val="{{ true }}">
+<article style="padding: 22px 0; border-top: 1px solid #D3DAD6">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 15px"><span style="padding: 2px 10px; background: #94391E; color: #FFFFFF; font-weight: 600; border-radius: 4px">집단 혐오</span><span>지지층·진영 비하, 욕설·모욕</span><span style="color: #4B5B56">좋아요 187</span></div>
+<p style="margin: 10px 0 0; font-size: 19px">악마에게 후원을 해서 더 강력한 악마로 만든 사람들이 가장 역겹다.</p>
+<details><summary style="padding: 10px 0; color: #4B5B56">판정 근거</summary><p style="margin: 0; max-width: 720px">이름 없는 후원자 집단 전체를 모욕하는 표현입니다. 국가인권위원회 연구용역보고서의 ‘공개적인 멸시·모욕·위협’ 유형을 인용했습니다.</p></details>
+</article>
+</sc-if>
+<sc-if value="{{ showInsult }}" hint-placeholder-val="{{ true }}">
+<article style="padding: 22px 0; border-top: 1px solid #D3DAD6">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 15px"><span style="padding: 2px 10px; background: #F3D6C7; color: #6E2813; font-weight: 600; border-radius: 4px">모욕·욕설</span><span>욕설·모욕</span><span style="color: #4B5B56">좋아요 59</span></div>
+<p style="margin: 10px 0 0; font-size: 19px">자리가 사람을 만든게 아니라 쓰레기를 만들었네</p>
+<details open><summary style="padding: 10px 0; color: #4B5B56">판정 근거</summary>
+<div style="padding: 24px; background: #EEF2EF; display: flex; flex-direction: column; gap: 20px">
+<p style="margin: 0; max-width: 720px; font-weight: 500">개인을 ‘쓰레기’라는 멸칭으로 깎아내리는 표현입니다. 정치적 발언이나 진영을 언급하지 않아 욕설·모욕으로만 분류했습니다.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 20px 32px">
+<div style="flex: 1 1 240px; padding-top: 12px; border-top: 1px solid #17302A"><div style="font-weight: 600">분류 기준</div>사람·집단을 직접 부르는 욕설·멸칭</div>
+<div style="flex: 1 1 240px; padding-top: 12px; border-top: 1px solid #17302A"><div style="font-weight: 600">법령·심의 기준</div>형법 제311조(모욕)</div>
+<div style="flex: 1 1 240px; padding-top: 12px; border-top: 1px solid #17302A"><div style="font-weight: 600">비슷한 사례</div>K-HATERS 댓글 2건</div>
+</div>
+</div></details>
+</article>
+<article style="padding: 22px 0; border-top: 1px solid #D3DAD6">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 15px"><span style="padding: 2px 10px; background: #F3D6C7; color: #6E2813; font-weight: 600; border-radius: 4px">모욕·욕설</span><span>욕설·모욕</span><span style="color: #4B5B56">답글 · 좋아요 42</span></div>
+<p style="margin: 10px 0 0; font-size: 19px">도찐개찐ㅎㅎ</p>
+<details><summary style="padding: 10px 0; color: #4B5B56">판정 근거</summary><p style="margin: 0; max-width: 720px">영상 속 인물을 같은 부류로 묶어 비꼬는 표현입니다. KOLD 데이터셋의 표적 유형 기준과 비슷한 사례 3건을 인용했습니다.</p></details>
+</article>
+</sc-if>
+<sc-if value="{{ showGroup }}" hint-placeholder-val="{{ true }}">
+<article style="padding: 22px 0; border-top: 1px solid #D3DAD6">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 15px"><span style="padding: 2px 10px; background: #94391E; color: #FFFFFF; font-weight: 600; border-radius: 4px">집단 혐오</span><span>지지층·진영 비하</span><span style="color: #4B5B56">좋아요 38</span></div>
+<p style="margin: 10px 0 0; font-size: 19px">저기 슈퍼쳇 보낸 이들도 조사해 봐야해요! 같은 부류 일 것 같지 않나요?</p>
+<details><summary style="padding: 10px 0; color: #4B5B56">판정 근거</summary><p style="margin: 0; max-width: 720px">슈퍼챗을 보낸 지지자를 ‘같은 부류’로 묶어 근거 없이 일반화하는 표현입니다. 분류 기준만으로 판정했습니다.</p></details>
+</article>
+</sc-if>
+<sc-if value="{{ isNone }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 32px 0; border-top: 1px solid #D3DAD6">혐오 아님으로 판정한 댓글은 이 목록에 나오지 않습니다.</p>
+</sc-if>
+</div>
+</section>
+
+<section id="captions" style="padding: 48px 0 64px; border-top: 1px solid #D3DAD6">
+<h2 style="margin: 0; font-family: 'Noto Serif KR', serif; font-weight: 600; font-size: 28px; line-height: 1.4">자막 107구간 중 2구간이 혐오표현입니다</h2>
+<div style="margin-top: 32px">
+<div role="img" aria-label="영상 4분 38초와 9분 16초에 혐오표현 구간" style="position: relative; height: 36px; background: #E1E7E4"><div style="position: absolute; left: 26.8%; top: -6px; width: 10px; height: 48px; background: #94391E"></div><div style="position: absolute; left: 53.7%; top: -6px; width: 3.8%; height: 48px; background: #94391E"></div></div>
+<div style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 15px; color: #4B5B56"><span>0:00</span><span>17:16</span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 24px 48px; margin-top: 24px">
+<div style="flex: 1 1 360px; padding-top: 14px; border-top: 1px solid #17302A"><div style="font-weight: 600">4:38~4:46</div><div>특정 인물을 사기꾼으로 단정해 깎아내린 발언</div></div>
+<div style="flex: 1 1 360px; padding-top: 14px; border-top: 1px solid #17302A"><div style="font-weight: 600">9:16~9:55</div><div>채널 구성원을 ‘놈들’로 묶어 모욕한 발언</div></div>
+</div>
+</section>
+
+<section id="replies" style="padding: 48px 0 0; border-top: 1px solid #D3DAD6">
+<h2 style="margin: 0; font-family: 'Noto Serif KR', serif; font-weight: 600; font-size: 28px; line-height: 1.4">답글 192개 중 41개가 한 작성자에게 몰렸습니다</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 40px 56px; margin-top: 32px">
+<div data-picture-slot="contain" style="flex: 1 1 480px; min-width: 0; height: 360px; background: #EEF2EF; display: flex; align-items: center; justify-content: center; color: #4B5B56">답글 네트워크 그래프</div>
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<h3 style="margin: 0; font-size: 19px; font-weight: 600">답글을 많이 받은 작성자</h3>
+<sc-for list="{{ authors }}" as="a" hint-placeholder-count="5">
+<div><div style="display: flex; justify-content: space-between"><span>{{ a.name }}</span><span style="font-weight: 600">{{ a.count }}</span></div><div style="height: 8px; margin-top: 4px; background: #E6EBE8"><div style="height: 8px; background: #3F6357; width: {{ a.width }}"></div></div></div>
+</sc-for>
+</div>
+</div>
+<details style="margin-top: 24px"><summary style="padding: 10px 0; font-weight: 500">네트워크 지표 보기</summary><p style="margin: 0">작성자 1,123명 · 답글을 주고받은 작성자 179명 · 답글 관계 161개 · 평균 연결 수 0.29 · 연결 밀도 0.01%</p></details>
+<p style="margin: 16px 0 0; max-width: 760px; font-size: 15px; color: #4B5B56">답글 관계는 대화가 몰린 곳만 보여줍니다. 동조나 혐오 확산의 증거가 아니며, 작성자의 성향을 판단하지 않습니다.</p>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2600}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { sel: null }; }
+renderVals() {
+const s = this.state.sel;
+const pick = (k) => () => this.setState({ sel: this.state.sel === k ? null : k });
+const o = (k) => (!s || s === k ? 1 : 0.25);
+const c = { group: ['28.2%', '집단 혐오'], insult: ['31.6%', '모욕·욕설'], none: ['40.2%', '혐오 아님'] }[s] || ['59.8%', '혐오·모욕'];
+return {
+oGroup: o('group'), oInsult: o('insult'), oNone: o('none'),
+centerValue: c[0], centerLabel: c[1],
+pickGroup: pick('group'), pickInsult: pick('insult'), pickNone: pick('none'),
+isGroup: s === 'group', isInsult: s === 'insult', isNone: s === 'none',
+showGroup: !s || s === 'group', showInsult: !s || s === 'insult',
+filtered: !!s, clear: () => this.setState({ sel: null }),
+filterLabel: s ? c[1] + '만 보는 중' : '좋아요 많은 순',
+types: [['욕설·모욕·기타 공격', 604], ['정치인·정당·기관 공격', 337], ['지지층·진영 비하', 141], ['출신·인종·종교·장애 등 비하', 20], ['연령 비하', 7], ['성별 비하', 6]].map(([name, count]) => ({ name, count, width: (count / 604 * 100) + '%' })),
+authors: [['익명-AL5Y4C', 41], ['익명-HMFWNJ', 22], ['익명-BI6757', 18], ['익명-42HD5U', 17], ['익명-6NUGLY', 12]].map(([name, count]) => ({ name, count, width: (count / 41 * 100) + '%' }))
+};
+}
+}
+</script>
+</body>
+</html>

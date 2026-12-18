@@ -37,15 +37,23 @@ RAG_CONTEXT_LABELS = {
 }
 
 
-def _public_view(pseudonymizer: Pseudonymizer | None, report: ReportSnapshot):
-    """(payload, comment id, node key, node label) mappers: pseudonymized for public samples."""
+def _public_view(pseudonymizer: Pseudonymizer | None, report: ReportSnapshot, session: Session):
+    """(payload, comment id, node key, node label, text) mappers: pseudonymized for public samples."""
     if pseudonymizer is None or not report.is_public_sample:
-        return report.payload, (lambda comment_id: comment_id), (lambda key: key), (lambda node: node.label)
+        return report.payload, (lambda comment_id: comment_id), (lambda key: key), (lambda node: node.label), (lambda text: text)
+    scrub = pseudonymizer.mentions(
+        session.execute(
+            select(CommentSnapshot.author_display_name, CommentSnapshot.author_channel_id, CommentSnapshot.id)
+            .join(CommentAnalysisResult, CommentAnalysisResult.comment_snapshot_id == CommentSnapshot.id)
+            .where(CommentAnalysisResult.analysis_run_id == report.analysis_run_id)
+        ).all()
+    )
     return (
-        pseudonymizer.report_payload(report.payload),
+        pseudonymizer.report_payload(report.payload, scrub),
         pseudonymizer.comment,
         pseudonymizer.node_key,
         lambda node: Pseudonymizer.label(pseudonymizer.node_key(node.node_key)),
+        scrub,
     )
 
 
@@ -65,7 +73,7 @@ class HtmlReportRenderer:
         self.environment.filters["scope_label"] = lambda result: SCOPE_LABELS[target_scope(result)]
 
     def render(self, session: Session, report: ReportSnapshot) -> str:
-        payload, comment_ref, _node_key, author_label = _public_view(self.pseudonymizer, report)
+        payload, comment_ref, _node_key, author_label, scrub = _public_view(self.pseudonymizer, report, session)
         summary = payload.get("comment_analysis_summary") or {}
         collection = payload.get("collection_summary") or {}
         total = summary.get("total") or 0
@@ -103,6 +111,7 @@ class HtmlReportRenderer:
             config=payload.get("analysis_config") or {},
             comment_ref=comment_ref,
             author_label=author_label,
+            scrub=scrub,
         )
 
 
@@ -151,7 +160,7 @@ class ExcelExporter:
     def render(self, session: Session, report: ReportSnapshot) -> bytes:
         from io import BytesIO
 
-        payload, comment_ref, node_key, author_label = _public_view(self.pseudonymizer, report)
+        payload, comment_ref, node_key, author_label, scrub = _public_view(self.pseudonymizer, report, session)
 
         workbook = Workbook()
         summary = workbook.active
@@ -167,7 +176,7 @@ class ExcelExporter:
             .join(CommentAnalysisResult, CommentAnalysisResult.comment_snapshot_id == CommentSnapshot.id)
             .where(CommentAnalysisResult.analysis_run_id == report.analysis_run_id)
         ):
-            comments.append([comment_ref(comment.youtube_comment_id), comment.is_reply, comment.text_original, result.status, result.is_hate_speech, target_scope(result), _json(result.categories), result.reasoning])
+            comments.append([comment_ref(comment.youtube_comment_id), comment.is_reply, scrub(comment.text_original), result.status, result.is_hate_speech, target_scope(result), _json(result.categories), scrub(result.reasoning)])
 
         scripts = workbook.create_sheet("script_analysis")
         scripts.append(["segment_index", "start_seconds", "end_seconds", "text", "status", "is_hate_speech", "categories", "분석 사유"])

@@ -12,6 +12,7 @@ from functools import lru_cache
 from typing import Any
 
 from app.analysis.normative_corpus import DEFAULT_CORPUS_DIR, load_normative_documents
+from app.analysis.taxonomy import CATEGORY_CARDS
 
 SOURCE_TYPE_LABELS = {
     "official_standard": "국내 법령·심의규정",
@@ -21,6 +22,29 @@ SOURCE_TYPE_LABELS = {
     "dataset_guideline": "데이터셋 라벨 기준",
     "internal_taxonomy": "HateScope 분류 기준",
 }
+
+
+# Internal taxonomy cards have no title of their own; readers should not see "taxonomy:hate_threshold:0".
+TAXONOMY_TITLES = {
+    "taxonomy:allowed_categories": "허용 유형 목록",
+    "taxonomy:hate_threshold": "혐오·공격 판정 기준",
+    "taxonomy:non_hate_rule": "혐오가 아닌 경우의 규칙",
+    "taxonomy:political_target": "정치적 대상 구분",
+    "taxonomy:context_exception": "문맥 예외 (인용·보도·반박)",
+    "taxonomy:multi_label_rule": "유형을 여럿 붙이는 규칙",
+    "taxonomy:hate_type": "표현 방식 기준",
+    "taxonomy:target_group": "공격 대상 기준",
+    "conflict:exclusive_categories": "유형 충돌 규칙",
+}
+
+
+def _taxonomy_title(doc_id: str) -> tuple[str, str]:
+    """(title, section) for an internal taxonomy card id such as `category:gender:0`."""
+    stem = doc_id.rsplit(":", 1)[0]
+    if stem.startswith("category:"):
+        card = CATEGORY_CARDS.get(stem.split(":", 1)[1])
+        return (card.name if card else "분류 기준 항목", "유형 정의")
+    return (TAXONOMY_TITLES.get(stem, "분류 기준 항목"), "판정 규칙")
 
 
 @lru_cache(maxsize=1)
@@ -53,6 +77,9 @@ def describe_citation(item: Any) -> dict[str, Any]:
         enriched.update(known)
     elif item.get("source_id") == "internal_taxonomy" or doc_id.startswith(("taxonomy:", "category:", "conflict:")):
         enriched.setdefault("source_type", "internal_taxonomy")
+        title, section = _taxonomy_title(doc_id)
+        enriched.setdefault("title", title)
+        enriched.setdefault("section", section)
     source_type = enriched.get("source_type")
     if source_type in SOURCE_TYPE_LABELS:
         enriched["source_label"] = SOURCE_TYPE_LABELS[source_type]

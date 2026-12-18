@@ -24,7 +24,7 @@ from app.db.models import (
 )
 from app.reporting.builder import target_scope
 from app.reporting.exports import ExportService
-from app.reporting.pseudonym import Pseudonymizer
+from app.reporting.pseudonym import MentionRewriter, Pseudonymizer
 from app.reporting.renderers import HtmlReportRenderer
 
 
@@ -61,7 +61,7 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
             "title": report.title,
             "created_at": report.created_at,
             "is_public_sample": report.is_public_sample,
-            **(pseudonymizer.report_payload(report.payload) if report.is_public_sample else report.payload),
+            **(pseudonymizer.report_payload(report.payload, _mentions(session, report, pseudonymizer)) if report.is_public_sample else report.payload),
             "links": {
                 "comments": f"/api/reports/{report.id}/comments",
                 "script_segments": f"/api/reports/{report.id}/script-segments",
@@ -106,6 +106,7 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
         def author_of(comment: CommentSnapshot) -> str | None:
             return anonymous.author(comment.author_channel_id, comment.id) if anonymous else comment.author_channel_id
 
+        scrub = anonymous.mentions((c.author_display_name, c.author_channel_id, c.id) for c, _ in rows) if anonymous else None
         filtered = [
             (comment, result)
             for comment, result in rows
@@ -115,7 +116,7 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
             and (author_channel_id is None or author_of(comment) == author_channel_id)
         ]
         page = filtered[cursor : cursor + limit]
-        return _page([_comment_payload(*row, anonymous) for row in page], cursor, limit, len(filtered))
+        return _page([_comment_payload(*row, anonymous, scrub) for row in page], cursor, limit, len(filtered))
 
     @router.get("/{report_id}/script-segments")
     def get_script_segments(
@@ -282,7 +283,21 @@ def _analysis_payload(result) -> dict[str, Any]:
     }
 
 
-def _comment_payload(comment, result, anonymous: Pseudonymizer | None = None) -> dict[str, Any]:
+def _mentions(session: Session, report: ReportSnapshot, pseudonymizer: Pseudonymizer) -> MentionRewriter:
+    rows = session.execute(
+        select(CommentSnapshot.author_display_name, CommentSnapshot.author_channel_id, CommentSnapshot.id)
+        .join(CommentAnalysisResult, CommentAnalysisResult.comment_snapshot_id == CommentSnapshot.id)
+        .where(CommentAnalysisResult.analysis_run_id == report.analysis_run_id)
+    ).all()
+    return pseudonymizer.mentions(rows)
+
+
+def _comment_payload(comment, result, anonymous: Pseudonymizer | None = None, scrub: MentionRewriter | None = None) -> dict[str, Any]:
+    analysis = _analysis_payload(result)
+    text = comment.text_original
+    if scrub:
+        text = scrub(text)
+        analysis = {**analysis, "reasoning": scrub(analysis["reasoning"]), "target_group": scrub(analysis["target_group"])}
     if anonymous:
         author = anonymous.author(comment.author_channel_id, comment.id)
         identity = {
@@ -302,10 +317,10 @@ def _comment_payload(comment, result, anonymous: Pseudonymizer | None = None) ->
         "comment_snapshot_id": str(comment.id),
         "is_reply": comment.is_reply,
         **identity,
-        "text_original": comment.text_original,
+        "text_original": text,
         "like_count": comment.like_count,
         "published_at": comment.published_at,
-        "analysis": _analysis_payload(result),
+        "analysis": analysis,
     }
 
 

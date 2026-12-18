@@ -22,6 +22,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import re
+from collections.abc import Callable, Iterable
 
 from app.core.config import Settings
 
@@ -97,12 +99,65 @@ class Pseudonymizer:
         number = 10 + (bits // (len(ADJECTIVES) * len(NOUNS))) % 90
         return f"{adjective} {noun} {number}"
 
-    def report_payload(self, payload: dict) -> dict:
-        """Report payload with the representative comments' YouTube IDs replaced."""
+    def mention_label(self, handle: str) -> str:
+        """Name for an @handle that is not one of the report's authors; stable for that handle."""
+        return self.label("m" + self._digest("yt-handle", handle.casefold()))
+
+    def mentions(self, authors: Iterable[tuple[str | None, str | None, object]]) -> MentionRewriter:
+        """Rewriter for one report, from its comments' (display name, channel ID, snapshot ID)."""
+        return MentionRewriter(self, authors)
+
+    def report_payload(self, payload: dict, rewrite: Callable[[str | None], str | None] | None = None) -> dict:
+        """Report payload with the representative comments' YouTube IDs (and @handles) replaced."""
         comments = payload.get("representative_comments")
         if not comments:
             return payload
+        scrub = rewrite or (lambda text: text)
         return {
             **payload,
-            "representative_comments": [{**row, "youtube_comment_id": self.comment(row.get("youtube_comment_id"))} for row in comments],
+            "representative_comments": [
+                {
+                    **row,
+                    "youtube_comment_id": self.comment(row.get("youtube_comment_id")),
+                    "text": scrub(row.get("text")),
+                    "reasoning": scrub(row.get("reasoning")),
+                }
+                for row in comments
+            ],
         }
+
+
+# An @handle not glued to a word or another @, so e-mail addresses stay as they are.
+MENTION = re.compile(r"(?<![\w@])@(\w[\w.\-]*\w|\w)")
+
+
+class MentionRewriter:
+    """Replaces @handles in public-sample text with pseudonym names.
+
+    Comment text and the model's reasoning quote other users by handle ("@dasom-h9l2k 말이 맞네"), which
+    the author pseudonyms alone would leave readable. A handle that belongs to one of the report's own
+    authors becomes that author's name, so a reply still reads as addressed to someone you can find in
+    the network; any other handle gets a stable name of its own.
+    """
+
+    def __init__(self, pseudonymizer: Pseudonymizer, authors: Iterable[tuple[str | None, str | None, object]]) -> None:
+        self._pseudonymizer = pseudonymizer
+        self._known: dict[str, str] = {}
+        for display_name, channel_id, snapshot_id in authors:
+            handle = (display_name or "").strip().lstrip("@").casefold()
+            if handle and not any(space in handle for space in " \t\n"):
+                self._known.setdefault(handle, Pseudonymizer.label(pseudonymizer.author(channel_id, snapshot_id)))
+
+    def __call__(self, text: str | None) -> str | None:
+        if not text or "@" not in text:
+            return text
+        return MENTION.sub(self._replace, text)
+
+    def _replace(self, match: re.Match[str]) -> str:
+        token = match.group(1)
+        folded = token.casefold()
+        # Korean particles can run straight on ("@dasom님"): take the longest known handle at the start.
+        known = max((handle for handle in self._known if folded.startswith(handle)), key=len, default=None)
+        if known is not None:
+            return "@" + self._known[known] + token[len(known):]
+        return "@" + self._pseudonymizer.mention_label(token)
