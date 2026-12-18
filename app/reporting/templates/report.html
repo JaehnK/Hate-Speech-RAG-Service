@@ -89,15 +89,15 @@
     {% for comment, result in hate_comments %}
     <article class="case">
       <div class="case-meta"><span><span class="flag">{% if split %}{{ result|scope_label }}{% else %}FLAGGED{% endif %}</span> · <code>{{ (comment_ref(comment.youtube_comment_id) or "")[:12] }}</code>{% if comment.is_reply %} · 답글{% endif %}</span><span>좋아요 {{ comment.like_count|number }}</span></div>
-      <p>{{ comment.text_original or "내용이 없는 댓글입니다." }}</p>
+      <p>{{ scrub(comment.text_original) or "내용이 없는 댓글입니다." }}</p>
       <div class="muted">{{ (result.categories or [])|map("category")|join(", ") or "미분류" }}</div>
       <details>
         <summary>분석 근거 보기</summary>
         <div class="evidence">
           <strong>분석 사유</strong>
-          <p class="reason">{{ result.reasoning or "저장된 분석 사유가 없습니다." }}</p>
+          <p class="reason">{{ scrub(result.reasoning) or "저장된 분석 사유가 없습니다." }}</p>
           <dl>
-            <div><dt>공격 대상</dt><dd>{{ result.target_group or "특정되지 않음" }}</dd></div>
+            <div><dt>공격 대상</dt><dd>{{ scrub(result.target_group) or "특정되지 않음" }}</dd></div>
             <div><dt>표현 유형</dt><dd>{{ result.hate_type or "특정되지 않음" }}</dd></div>
             <div><dt>RAG 근거</dt><dd>{{ result.rag_context_status|rag_context }}</dd></div>
           </dl>

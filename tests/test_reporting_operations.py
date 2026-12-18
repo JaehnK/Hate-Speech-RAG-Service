@@ -203,6 +203,16 @@ async def test_public_sample_export_is_anonymous_and_reused(tmp_path) -> None:
         assert session.scalar(select(func.count()).select_from(ReportExport)) == 2
 
 
+def test_mentions_become_pseudonyms_but_emails_stay() -> None:
+    pseudonymizer = Pseudonymizer("key-a")
+    rewrite = pseudonymizer.mentions([("@Dasom-h9l2k", "UCdasom", "s1"), ("홍길동", None, "s2")])
+    dasom = Pseudonymizer.label(pseudonymizer.author("UCdasom", "s1"))
+    assert rewrite("@dasom-H9L2K님 말이 맞아요.") == f"@{dasom}님 말이 맞아요."  # case-insensitive, particle kept
+    assert rewrite("@stranger 그리고 @stranger") == "@{0} 그리고 @{0}".format(pseudonymizer.mention_label("stranger"))
+    assert rewrite("문의 me@example.com") == "문의 me@example.com"
+    assert rewrite(None) is None and rewrite("@ 혼자") == "@ 혼자"
+
+
 def test_pseudonyms_are_stable_keyed_and_short() -> None:
     first, again, other = Pseudonymizer("key-a"), Pseudonymizer("key-a"), Pseudonymizer("key-b")
     pseudonym = first.author("UCchannel", "snapshot-1")
@@ -226,7 +236,10 @@ async def test_public_sample_hides_authors_and_comment_ids(tmp_path) -> None:
         report.is_public_sample = True
         report_id = report.id
         session.add(ReportExport(report_snapshot_id=report.id, format="html", status="succeeded", file_blob=b"private"))
-    leaks = ("author-parent", "author-reply", "Parent", "Reply", '"parent"', '"reply"')
+        reply_row = session.scalar(select(CommentSnapshot).where(CommentSnapshot.youtube_comment_id == "reply"))
+        reply_row.text_original = "@Parent 말이 틀렸지, @outsider_99 너도"
+        session.scalar(select(CommentAnalysisResult).where(CommentAnalysisResult.comment_snapshot_id == reply_row.id)).reasoning = "@Parent님을 깎아내림"
+    leaks = ("author-parent", "author-reply", "Parent", "Reply", '"parent"', '"reply"', "outsider_99")
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         comments = (await client.get(f"/api/reports/{report_id}/comments")).json()["items"]
@@ -238,6 +251,9 @@ async def test_public_sample_hides_authors_and_comment_ids(tmp_path) -> None:
         assert {node["node_key"] for node in network["nodes"]} == {item["author_channel_id"] for item in comments}
         assert all(re.fullmatch(r".+ [1-9][0-9]", node["label"]) for node in network["nodes"])
         assert all(item["author_display_name"] == next(node["label"] for node in network["nodes"] if node["node_key"] == item["author_channel_id"]) for item in comments)
+        parent_name = parent["author_display_name"]
+        assert reply["text_original"].startswith(f"@{parent_name} 말이 틀렸지, @")  # the parent's own pseudonym
+        assert reply["analysis"]["reasoning"] == f"@{parent_name}님을 깎아내림"  # the particle stays
         filtered = await client.get(f"/api/reports/{report_id}/comments", params={"author_channel_id": reply["author_channel_id"]})
         assert [item["comment_snapshot_id"] for item in filtered.json()["items"]] == [reply["comment_snapshot_id"]]
         report_json = (await client.get(f"/api/reports/{report_id}")).text
@@ -254,6 +270,7 @@ async def test_public_sample_hides_authors_and_comment_ids(tmp_path) -> None:
         workbook = load_workbook(BytesIO(ExcelExporter(Pseudonymizer("k")).render(session, report)))
         cells = {str(cell.value) for sheet in workbook for row in sheet.iter_rows() for cell in row}
         assert not cells & {"parent", "reply", "author-parent", "author-reply", "Parent", "Reply"}
+        assert not any("@Parent" in cell or "outsider_99" in cell for cell in cells)
         report.is_public_sample = False
         workbook = load_workbook(BytesIO(ExcelExporter(Pseudonymizer("k")).render(session, report)))
         assert "parent" in {str(cell.value) for cell in workbook["comment_analysis"]["A"]}  # owners keep real IDs
