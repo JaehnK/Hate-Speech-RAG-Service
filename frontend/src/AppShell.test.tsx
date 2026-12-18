@@ -23,16 +23,18 @@ function render(path: string, session: AuthSession | null | undefined) {
 }
 
 describe("app shell", () => {
-  it("has no sidebar and shows the analysis form with public samples on the home page", () => {
+  it("has no sidebar and leads the home page with the analysis form, the lines and a sample line", () => {
     const html = render("/", null);
 
     expect(html).not.toContain("sidebar");
-    expect(html).toContain("HateScope");
+    expect(html).toContain('alt="HATESCOPE"');
     expect(html).toContain("영상 주소");
-    expect(html).toContain("공개 샘플 보고서");
-    expect(html).toContain("분석은 어떻게 처리되나요?");
+    expect(html).toContain("분석하기");
+    expect(html).toContain("Google 로그인이 필요합니다");
+    expect(html).toContain("댓글 24개를 선으로 그린 그림");
+    expect(html).toContain("그중 한 줄");
     expect(html).toContain('href="/rag-methodology"');
-    expect(html).toContain("Google 로그인 후 분석");
+    expect(html).toContain('href="/samples"');
   });
 
   it("hides personal links from visitors and offers popup login", () => {
@@ -50,7 +52,7 @@ describe("app shell", () => {
 
     expect(html).toContain('href="/history"');
     expect(html).toContain("내 분석");
-    expect(html).toContain("분석 시작");
+    expect(html).not.toContain("Google 로그인이 필요합니다");
   });
 
   it("asks visitors to sign in before showing personal pages", () => {
@@ -63,6 +65,6 @@ describe("app shell", () => {
 
     expect(html).toContain("Anthropic API 키가 필요합니다");
     expect(html).toContain('href="/settings"');
-    expect(html).toContain("공개 샘플 보고서");
+    expect(html).toContain("한 줄씩 읽고");
   });
 });

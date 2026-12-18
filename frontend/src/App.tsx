@@ -1,8 +1,11 @@
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { LogIn } from "lucide-react";
-import { lazy, type ReactNode, Suspense } from "react";
+import { FileSearch } from "lucide-react";
+import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+
+import { getPublicReports } from "./api";
 
 import { HomePage } from "./pages/HomePage";
 import { AuthCompletePage, SessionProvider, useSession } from "./session";
@@ -32,12 +35,30 @@ export function AppRoutes() {
         <Route path="/reports/:reportId" element={page(<ReportPage />)} />
         <Route path="/rag-methodology" element={page(<MethodologyPage />)} />
         <Route path="/settings" element={<RequireSession>{page(<SettingsPage />)}</RequireSession>} />
-        {/* Older links: samples now live on the home page. */}
-        <Route path="/samples" element={<Navigate to="/#samples" replace />} />
+        <Route path="/samples" element={<SamplesPage />} />
         <Route path="/analyze" element={<Navigate to="/" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+  );
+}
+
+/** "샘플 보고서" opens the public sample itself; the list only matters if there is none. */
+function SamplesPage() {
+  const [target, setTarget] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let active = true;
+    getPublicReports()
+      .then((page) => { if (active) setTarget(page.items[0] ? `/reports/${page.items[0].report_id}` : null); })
+      .catch(() => { if (active) setTarget(null); });
+    return () => { active = false; };
+  }, []);
+  if (target === undefined) return <LoadingState label="샘플 보고서를 찾는 중입니다" />;
+  if (target) return <Navigate to={target} replace />;
+  return (
+    <div className="hs-state">
+      <EmptyState title="아직 공개된 샘플 보고서가 없습니다" description="운영자 검토를 마친 보고서가 여기에 열립니다." icon={<FileSearch size={28} aria-hidden />} actions={<Button label="새 분석" href="/" />} />
+    </div>
   );
 }
 

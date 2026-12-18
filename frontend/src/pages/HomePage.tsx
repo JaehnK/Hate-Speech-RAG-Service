@@ -1,39 +1,56 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Spinner } from "@astryxdesign/core/Spinner";
-import { Switch } from "@astryxdesign/core/Switch";
-import { Text } from "@astryxdesign/core/Text";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { FileSearch, Link as LinkIcon } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { createJob, getAnalysisTiers, getPublicReports, getReport } from "../api";
+import { createJob, getAnalysisTiers, getMethodology, getPublicReports } from "../api";
 import { errorMessage } from "../labels";
 import { useSession } from "../session";
-import type { AnalysisTier, PublicReportSummary, Report } from "../types";
-import { categoryLabel, formatNumber, ratioPercent } from "../utils";
+import type { AnalysisTier, Methodology, PublicReportSummary } from "../types";
+import { formatNumber } from "../utils";
+
+/*
+ * Search main, after design-handoff/hatescope-redesign/design/alt/Search4-24lines.dc.html.
+ * The lines and the quoted comment come from the public sample report (data/comment-lines.json);
+ * the figures under the quote come from /api/methodology so they follow the running RAG.
+ */
 
 export function HomePage() {
+  const [methodology, setMethodology] = useState<Methodology | null>(null);
+  const [sample, setSample] = useState<PublicReportSummary | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getMethodology().then((value) => { if (active) setMethodology(value); }).catch(() => undefined);
+    getPublicReports().then((page) => { if (active) setSample(page.items[0] ?? null); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
   return (
-    <>
-      <div className="hs-navy hs-navy--top">
-        <div className="hs-page hs-page--narrow hs-page--lead">
+    <div className="hs-home">
+      <section className="hs-home-lead" aria-labelledby="home-title">
+        <div className="hs-home-intro">
+          <h1 id="home-title" className="hs-home-title">유튜브 댓글,<br />한 줄씩 읽고<br />근거를 답니다</h1>
           <AnalysisForm />
         </div>
-      </div>
-      <div className="hs-page hs-page--narrow hs-page--band">
-        <SampleReports />
-      </div>
-      <div className="hs-navy">
-        <div className="hs-page hs-page--narrow hs-page--band">
-          <HowItWorks />
-        </div>
-      </div>
-    </>
+        <CommentLines />
+      </section>
+      <SampleLine methodology={methodology} />
+      <section className="hs-home-close">
+        <Link className="hs-home-more" to={sample ? `/reports/${sample.report_id}` : "/samples"}>
+          {sample ? <>나머지 {formatNumber(Math.max(0, sample.comments_collected - 1))}줄은<br />샘플 보고서에 있습니다</> : <>판정 결과는<br />샘플 보고서에 있습니다</>}
+        </Link>
+        <p className="hs-home-note">
+          사람이 아니라 표현을 판정합니다. {accuracyText(methodology)}실제 댓글에서는 다를 수 있습니다. AI 판정은 법적 판단이 아닙니다.
+        </p>
+      </section>
+    </div>
   );
+}
+
+function accuracyText(methodology: Methodology | null): string {
+  const accuracy = methodology?.tiers.find((tier) => tier.benchmark_accuracy !== null)?.benchmark_accuracy;
+  return accuracy == null ? "" : `공개 데이터 970건으로 잰 정확도는 ${(Math.round(accuracy * 1000) / 10).toFixed(1)}%이고, `;
 }
 
 function AnalysisForm() {
@@ -44,6 +61,7 @@ function AnalysisForm() {
   const [error, setError] = useState<string | null>(null);
   const [tiers, setTiers] = useState<AnalysisTier[]>([]);
   const [tier, setTier] = useState<string | undefined>(undefined);
+  const [resumeAfterLogin, setResumeAfterLogin] = useState(false);
   const needsKey = Boolean(session && !session.api_keys_registered.anthropic);
 
   useEffect(() => {
@@ -51,8 +69,6 @@ function AnalysisForm() {
       .then((list) => { setTiers(list.items); setTier(list.default); })
       .catch(() => setTiers([]));
   }, []);
-
-  const [resumeAfterLogin, setResumeAfterLogin] = useState(false);
 
   async function startJob() {
     setSubmitting(true);
@@ -78,7 +94,7 @@ function AnalysisForm() {
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!input.trim()) {
-      setError("YouTube 영상 주소나 영상 ID를 입력해주세요.");
+      setError("유튜브 영상 주소나 영상 ID를 입력해주세요.");
       return;
     }
     if (session === null) {
@@ -90,20 +106,8 @@ function AnalysisForm() {
     void startJob();
   }
 
-  const submitLabel = session === null ? "Google 로그인 후 분석" : "분석 시작";
-
   return (
-    <section className="hs-hero" aria-labelledby="home-title">
-      <div className="hs-stack">
-        <div className="hs-hero-brand">
-          <img className="hs-logo" src="/favicon.svg" alt="" width={48} height={48} />
-          <Heading level={1} type="display-1" id="home-title">HateScope</Heading>
-        </div>
-        <Text type="large" color="secondary" as="p">
-          YouTube 댓글과 자막의 혐오표현을 한 줄씩 판정하고, 근거를 함께 보여줍니다.
-        </Text>
-      </div>
-
+    <form className="hs-analyze" onSubmit={submit} noValidate>
       {needsKey && (
         <Banner
           status="warning"
@@ -112,27 +116,28 @@ function AnalysisForm() {
           endContent={<Button size="sm" label="키 등록하기" href="/settings" />}
         />
       )}
-
-      <form className="hs-analysis-form" onSubmit={submit} noValidate>
-        <TextInput
+      <label htmlFor="video-url" className="hs-analyze-label">영상 주소</label>
+      <div className="hs-analyze-field" data-invalid={error ? true : undefined}>
+        <input
+          id="video-url"
           type="url"
-          label="영상 주소"
+          inputMode="url"
+          autoComplete="off"
+          placeholder="https://youtu.be/…"
           value={input}
-          onChange={(value) => { setInput(value); if (error) setError(null); }}
-          placeholder="https://youtu.be/… 또는 영상 ID"
-          startIcon={LinkIcon}
-          size="lg"
-          isDisabled={submitting}
-          status={error ? { type: "error", message: error } : undefined}
-          statusVariant="detached"
+          onChange={(event) => { setInput(event.target.value); if (error) setError(null); }}
+          disabled={submitting}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "video-url-error" : undefined}
         />
-        {tiers.length > 0 && <TierPicker tiers={tiers} value={tier} onChange={setTier} disabled={submitting} />}
-        <div className="hs-row">
-          <Button type="submit" variant="primary" size="lg" label={submitLabel} isLoading={submitting} isDisabled={needsKey || session === undefined} />
-          {session === null && <Text type="supporting">로그인하면 바로 분석을 시작합니다.</Text>}
-        </div>
-      </form>
-    </section>
+        <button type="submit" className="hs-analyze-go" disabled={submitting || needsKey || session === undefined}>
+          {submitting ? "요청 중…" : "분석하기"}
+        </button>
+      </div>
+      {error && <p id="video-url-error" className="hs-analyze-error" role="alert">{error}</p>}
+      {session === null && <p className="hs-home-note">Google 로그인이 필요합니다. 로그인하면 입력한 주소로 바로 분석을 시작합니다.</p>}
+      {tiers.length > 0 && <TierPicker tiers={tiers} value={tier} onChange={setTier} disabled={submitting} />}
+    </form>
   );
 }
 
@@ -144,241 +149,148 @@ function jevPair(tiers: AnalysisTier[]): { on: AnalysisTier; off: AnalysisTier }
   return { on: on[0], off: off[0] };
 }
 
-const costText = (tier: AnalysisTier) => (tier.usd_per_1000_comments === null ? "" : `댓글 1,000개당 약 $${tier.usd_per_1000_comments.toFixed(2)}`);
+const cost = (tier: AnalysisTier | undefined) => (tier?.usd_per_1000_comments == null ? null : `$${tier.usd_per_1000_comments.toFixed(2)}`);
+const COST_NOTE = "비용은 등록한 Anthropic 키로 청구되는 추정치이며, 댓글 길이에 따라 달라집니다.";
 
+/** The cost line opens to the tier choice: one Jev checkbox for a prefilter pair, radios otherwise. */
 export function TierPicker({ tiers, value, onChange, disabled }: { tiers: AnalysisTier[]; value?: string; onChange: (key: string) => void; disabled: boolean }) {
+  const selected = tiers.find((tier) => tier.key === value) ?? tiers[0];
   const pair = jevPair(tiers);
-  if (pair) return <JevToggle pair={pair} value={value} onChange={onChange} disabled={disabled} />;
-  const accuracies = tiers.map((tier) => tier.benchmark_accuracy);
-  const sameAccuracy = tiers.length > 1 && accuracies.every((value) => value !== null && value === accuracies[0]) ? accuracies[0] : null;
-  const costs = tiers.map((tier) => tier.usd_per_1000_comments).filter((value): value is number => value !== null);
-  const maxCost = costs.length ? Math.max(...costs) : null;
+  const summary = cost(selected) ? `댓글 1,000개에 약 ${cost(selected)}` : "분석 방식과 비용";
   return (
-    <fieldset className="hs-tier-picker" disabled={disabled}>
-      <legend><Text type="label">분석 방식</Text></legend>
-      <div className="hs-tier-options">
-        {tiers.map((tier) => {
-          const cost = tier.usd_per_1000_comments;
-          const saving = cost !== null && maxCost && cost < maxCost ? Math.round((1 - cost / maxCost) * 100) : 0;
-          return (
-            <label key={tier.key} className="hs-tier-option" data-selected={tier.key === value || undefined}>
+    <details className="hs-analyze-cost">
+      <summary>{summary}</summary>
+      <fieldset disabled={disabled}>
+        <legend className="hs-visually-hidden">분석 방식</legend>
+        {pair ? <JevChoice pair={pair} value={value} onChange={onChange} /> : (
+          tiers.map((tier) => (
+            <label key={tier.key} className="hs-analyze-option">
               <input type="radio" name="analysis-tier" value={tier.key} checked={tier.key === value} onChange={() => onChange(tier.key)} />
-              <span className="hs-tier-head">
-                <Text weight="semibold" size="lg">{tier.label}</Text>
-                {saving > 0 && <Text type="supporting" weight="medium">약 {saving}% 저렴</Text>}
+              <span>
+                <strong>{tier.label}</strong> · {tier.model_label}
+                {cost(tier) && <> · 댓글 1,000개당 약 {cost(tier)}</>}
+                {tier.benchmark_accuracy !== null && <> · 정확도 {Math.round(tier.benchmark_accuracy * 100)}%</>}
               </span>
-              {cost !== null && <Text weight="semibold">댓글 1,000개당 약 ${cost.toFixed(2)}</Text>}
-              <Text type="supporting">{tierMethod(tier)}</Text>
-              <Text type="supporting" size="sm">{tier.model_label}{sameAccuracy === null && tier.benchmark_accuracy !== null ? ` · 정확도 ${Math.round(tier.benchmark_accuracy * 100)}%` : ""}</Text>
             </label>
-          );
-        })}
-      </div>
-      {sameAccuracy !== null && <p className="hs-note">정확도는 두 방식 모두 {Math.round(sameAccuracy * 100)}%입니다.</p>}
-      <CostNote />
-    </fieldset>
+          ))
+        )}
+        <p className="hs-home-note">로그인이 필요하고, {COST_NOTE}</p>
+      </fieldset>
+    </details>
   );
 }
 
-function JevToggle({ pair, value, onChange, disabled }: { pair: { on: AnalysisTier; off: AnalysisTier }; value?: string; onChange: (key: string) => void; disabled: boolean }) {
-  const isOn = value === pair.on.key;
+function JevChoice({ pair, value, onChange }: { pair: { on: AnalysisTier; off: AnalysisTier }; value?: string; onChange: (key: string) => void }) {
   const onCost = pair.on.usd_per_1000_comments;
   const offCost = pair.off.usd_per_1000_comments;
   const saving = onCost !== null && offCost ? Math.round((1 - onCost / offCost) * 100) : 0;
-  const description = isOn
-    ? `확실히 문제없는 댓글은 Jev가 먼저 걸러내고, 나머지만 AI가 판정합니다. ${costText(pair.on)}${saving > 0 ? ` (끌 때보다 약 ${saving}% 저렴)` : ""}`
-    : `모든 댓글을 AI가 판정합니다. ${costText(pair.off)}${saving > 0 ? ` · 켜면 약 ${saving}% 저렴해집니다` : ""}`;
-  const sameAccuracy = pair.on.benchmark_accuracy !== null && pair.on.benchmark_accuracy === pair.off.benchmark_accuracy;
+  const same = pair.on.benchmark_accuracy !== null && pair.on.benchmark_accuracy === pair.off.benchmark_accuracy;
+  const facts = [saving > 0 ? `약 ${saving}% 싸지고` : null, same ? `정확도는 ${Math.round((pair.on.benchmark_accuracy ?? 0) * 100)}%로 같습니다` : null].filter(Boolean).join(" ");
   return (
-    <div className="hs-stack">
-      <Text type="label" as="div">분석 방식</Text>
-      <div className="hs-jev-toggle">
-        <Switch
-          label="가벼운 모델(Jev)로 먼저 거르기"
-          value={isOn}
-          onChange={(checked) => onChange(checked ? pair.on.key : pair.off.key)}
-          isDisabled={disabled}
-          description={description}
-        />
-      </div>
-      <p className="hs-note">
-        {sameAccuracy ? `정확도는 켜도 꺼도 ${Math.round((pair.on.benchmark_accuracy ?? 0) * 100)}%로 같습니다. ` : ""}판정 모델: {pair.off.model_label}. <CostLine />
-      </p>
-    </div>
+    <label className="hs-analyze-option">
+      <input type="checkbox" checked={value === pair.on.key} onChange={(event) => onChange(event.target.checked ? pair.on.key : pair.off.key)} />
+      <span>가벼운 모델(Jev)로 먼저 거르기.{facts ? ` ${facts}.` : ""}</span>
+    </label>
   );
 }
 
-const COST_TEXT = "비용은 등록한 Anthropic 키로 청구되며, 댓글 길이에 따라 달라지는 추정치입니다.";
+/* ---------- 24 comment lines ---------- */
 
-function CostLine() {
-  return <>{COST_TEXT}</>;
-}
+type Verdict = "group" | "insult" | "none";
 
-function CostNote() {
-  return <p className="hs-note">{COST_TEXT}</p>;
-}
-
-/** One plain line on how the tier works; the server summary is longer and uses older wording. */
-function tierMethod(tier: AnalysisTier): string {
-  return tier.jev_prefilter
-    ? "가벼운 모델이 먼저 거르고, 나머지만 AI가 판정합니다."
-    : "모든 댓글을 AI가 판정합니다.";
-}
-
-function SampleReports() {
-  const [reports, setReports] = useState<PublicReportSummary[] | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    getPublicReports()
-      .then((page) => { if (active) setReports(page.items); })
-      .catch(() => { if (active) { setReports([]); setFailed(true); } });
-    return () => { active = false; };
-  }, []);
-
-  return (
-    <section className="hs-section" id="samples" aria-labelledby="samples-title">
-      <div className="hs-section-header">
-        <Heading level={2} id="samples-title">공개 샘플 보고서</Heading>
-        <Text type="supporting">로그인 없이 결과 예시를 볼 수 있습니다.</Text>
-      </div>
-      {reports === null ? (
-        <div className="hs-state"><Spinner label="샘플 보고서를 불러오는 중입니다" /></div>
-      ) : failed ? (
-        <Banner status="error" title="샘플 목록을 불러오지 못했습니다" description="잠시 후 다시 시도해주세요." />
-      ) : reports.length === 0 ? (
-        <EmptyState title="아직 공개된 샘플이 없습니다" description="운영자 검토를 마친 보고서가 여기에 표시됩니다." icon={<FileSearch size={28} aria-hidden />} />
-      ) : (
-        <>
-          <SampleSpecimen report={reports[0]} />
-          {reports.length > 1 && (
-            <ul className="hs-job-list hs-job-list--keep-end">{reports.slice(1).map((report) => <SampleCard report={report} key={report.report_id} />)}</ul>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
-/** The first public sample drawn as a small report: the figures and bars the report page leads with. */
-function SampleSpecimen({ report }: { report: PublicReportSummary }) {
-  const [detail, setDetail] = useState<Report | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    getReport(report.report_id).then((value) => { if (active) setDetail(value); }).catch(() => undefined);
-    return () => { active = false; };
-  }, [report.report_id]);
-
-  const summary = detail?.comment_analysis_summary;
-  const judged = summary?.succeeded ?? 0;
-  const split = summary?.group_hate_count !== undefined;
-  const groupPct = summary ? ratioPercent(split ? summary.group_hate_count ?? 0 : summary.hate_speech_count, judged) : report.hate_speech_ratio;
-  const insultPct = summary && split ? ratioPercent(summary.insult_count ?? 0, judged) : 0;
-  const categories = summary
-    ? Object.entries(summary.category_distribution).filter(([name]) => name !== "unclassified").sort((a, b) => b[1] - a[1]).slice(0, 4)
-    : [];
-  const maxCount = Math.max(1, ...categories.map(([, count]) => count));
-
-  return (
-    <article className="hs-specimen" aria-labelledby="specimen-title">
-      <header className="hs-specimen-head">
-        <span className="hs-thumb hs-thumb--sm">{report.thumbnail_url ? <img src={report.thumbnail_url} alt="" /> : <FileSearch size={24} aria-hidden />}</span>
-        <div className="hs-stack hs-stack--tight">
-          <Heading level={3} id="specimen-title" maxLines={2} wordBreak="break-word">{report.title}</Heading>
-          <Text type="supporting">{report.channel_title ?? report.youtube_video_id ?? "YouTube 영상"}, 댓글 {formatNumber(report.comments_collected)}개</Text>
-        </div>
-      </header>
-      <dl className="hs-stats">
-        <div><dt>{split ? "집단 혐오" : "혐오표현"}</dt><dd>{groupPct.toFixed(1)}%</dd></div>
-        {split && <div><dt>모욕·욕설</dt><dd>{insultPct.toFixed(1)}%</dd></div>}
-        {summary && <div><dt>판정한 댓글</dt><dd>{formatNumber(judged)}</dd></div>}
-      </dl>
-      <div className="hs-data-bar hs-data-bar--lg" role="img" aria-label={`${split ? "집단 혐오" : "혐오표현"} ${groupPct.toFixed(1)}%${split ? `, 모욕·욕설 ${insultPct.toFixed(1)}%` : ""}, 나머지는 혐오 아님`}>
-        <span className="is-hate" style={{ width: `${groupPct}%` }} />
-        {split && <span className="is-insult" style={{ width: `${insultPct}%` }} />}
-      </div>
-      {categories.length > 0 && (
-        <div className="hs-stack">
-          <Text type="label" as="div">많은 유형</Text>
-          <ul className="hs-specimen-cats">
-            {categories.map(([name, count]) => (
-              <li key={name}>
-                <span className="hs-category-name">{categoryLabel(name)}</span>
-                <span className="hs-category-bar"><span style={{ width: `${(count / maxCount) * 100}%` }} /></span>
-                <span className="hs-category-count">{formatNumber(count)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <div className="hs-row">
-        <Button label="이 보고서 열기" href={`/reports/${report.report_id}`} />
-      </div>
-    </article>
-  );
-}
-
-function SampleCard({ report }: { report: PublicReportSummary }) {
-  return (
-    <li>
-      <Link className="hs-job-row" to={`/reports/${report.report_id}`}>
-        <span className="hs-thumb hs-thumb--xs">{report.thumbnail_url ? <img src={report.thumbnail_url} alt="" /> : <FileSearch size={20} aria-hidden />}</span>
-        <span className="hs-job-main">
-          <Text weight="semibold" maxLines={1}>{report.title}</Text>
-          <Text type="supporting">
-            {report.channel_title ?? report.youtube_video_id ?? "YouTube 영상"}, 댓글 {formatNumber(report.comments_collected)}개
-            {report.top_categories.length > 0 ? `, 많은 유형: ${report.top_categories.slice(0, 2).map(categoryLabel).join(", ")}` : ""}
-          </Text>
-        </span>
-        <span className="hs-job-status">
-          <Text weight="semibold" hasTabularNumbers>{report.hate_speech_ratio.toFixed(1)}%</Text>
-          <Text type="supporting">혐오표현</Text>
-        </span>
-      </Link>
-    </li>
-  );
-}
-
-const STEPS = [
-  "영상의 댓글·답글과 공개 자막을 모읍니다.",
-  "댓글마다 혐오표현 유형 정의, 법령과 심의 기준(방송통신심의위원회·국가인권위원회 등), 비슷한 사례를 찾습니다.",
-  "선택한 AI 모델이 찾은 근거를 참고해 혐오 여부와 유형을 판정합니다. \"가벼운 모델(Jev)로 먼저 거르기\"를 켜면 Jev가 확실히 문제없는 댓글을 먼저 걸러내고, 나머지만 AI가 판정합니다.",
+// 24 of the sample report's 1,301 comments: verdict and length (characters, drawn up to 80).
+const LINES: ReadonlyArray<readonly [Verdict, number]> = [
+  ["none", 28.8], ["none", 92], ["none", 241.5], ["group", 460], ["insult", 241.5], ["none", 230],
+  ["insult", 460], ["group", 189.8], ["none", 149.5], ["group", 224.2], ["insult", 207], ["insult", 155.2],
+  ["group", 86.2], ["insult", 333.5], ["insult", 120.8], ["insult", 57.5], ["none", 304.8], ["none", 63.2],
+  ["group", 97.8], ["group", 253], ["group", 212.8], ["group", 253], ["none", 373.8], ["insult", 184],
 ];
+const FEATURED = 11; // the line quoted below
+const STEP_MS = 160;
 
-function HowItWorks() {
-  const items = [
-    { title: "세 가지 근거로 판단", body: "분류 기준, 법령과 심의 기준, 사람이 판정해 둔 비슷한 사례를 각각 찾아 판정 근거로 함께 보여줍니다." },
-    { title: "한 줄씩 판정", body: "댓글 하나, 자막 한 구간씩 따로 판정해 영상 안과 밖의 표현을 구분합니다." },
-    { title: "답글 관계", body: "누가 누구에게 답글을 달았는지 네트워크로 그려, 대화가 어디에 몰렸는지 볼 수 있습니다." },
+function CommentLines() {
+  const [shown, setShown] = useState(LINES.length);
+  const [playing, setPlaying] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearInterval(timer.current), []);
+
+  function stop() {
+    window.clearInterval(timer.current);
+    setPlaying(false);
+  }
+
+  function toggle() {
+    if (playing) return stop();
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setShown(LINES.length);
+      return;
+    }
+    setPlaying(true);
+    let n = shown >= LINES.length ? 0 : shown;
+    setShown(n);
+    window.clearInterval(timer.current);
+    timer.current = window.setInterval(() => {
+      n += 1;
+      setShown(n);
+      if (n >= LINES.length) stop();
+    }, STEP_MS);
+  }
+
+  const groups = LINES.filter(([verdict]) => verdict === "group").length;
+  const insults = LINES.filter(([verdict]) => verdict === "insult").length;
+  const label = playing ? "일시정지" : shown >= LINES.length ? "한 줄씩 판정 보기" : "이어서 보기";
+
+  return (
+    <figure className="hs-lines">
+      <svg viewBox="0 0 460 360" role="img" aria-label={`댓글 ${LINES.length}개를 선으로 그린 그림. ${groups}개는 집단 혐오, ${insults}개는 모욕·욕설`}>
+        {LINES.map(([verdict, length], index) => {
+          const y = 7.5 + index * 15;
+          const painted = verdict === "none" || index < shown;
+          return <path key={index} className={`hs-line ${painted ? `is-${verdict}` : "is-pending"}`} d={`M0 ${y}h${length}`} />;
+        })}
+        <g className="hs-lines-pointer" aria-hidden="true">
+          <path d={`M${LINES[FEATURED][1] + 6} ${7.5 + FEATURED * 15}H218`} />
+          <text x="225" y={12.5 + FEATURED * 15}>아래에 펼친 댓글</text>
+        </g>
+      </svg>
+      <figcaption>
+        <div className="hs-lines-controls">
+          <button type="button" className="hs-lines-play" onClick={toggle} aria-pressed={playing}>
+            <svg viewBox="8 4 84 95" aria-hidden="true"><path className="hs-mark-ink" d="M8 4H40V80L8 99ZM60 4H92V80H60Z" /><path className="hs-mark-cell" data-on={playing ? undefined : true} d="M44 30H56V54H44Z" /></svg>
+            <span>{label}</span>
+          </button>
+          <span className="hs-key"><i className="is-group" />집단 혐오</span>
+          <span className="hs-key"><i className="is-insult" />모욕·욕설</span>
+        </div>
+        <p className="hs-home-note">선 하나가 댓글 하나, 길이는 글자 수입니다. 샘플 보고서의 댓글 1,301개 중 {LINES.length}개를 옮겼습니다.</p>
+      </figcaption>
+    </figure>
+  );
+}
+
+/* ---------- One line and its basis ---------- */
+
+function SampleLine({ methodology }: { methodology: Methodology | null }) {
+  const corpus = methodology?.corpus;
+  const n = (value: number | null | undefined, fallback: string) => (value == null ? fallback : formatNumber(value));
+  const basis = [
+    { title: "욕설·모욕·기타 공격", body: `분류 기준 ${n(corpus?.taxonomy_items, "16")}개 항목 중 하나입니다. 사람을 직접 부르는 멸칭이 여기에 듭니다.` },
+    { title: "형법 제311조(모욕)", body: `국내외 출처 ${n(corpus?.normative_sources, "16")}개를 나눈 ${n(corpus?.normative_chunks, "58")}개 조항에서 찾아 인용했습니다.` },
+    { title: "K-HATERS 22552번, 36442번", body: `사람이 먼저 판정해 둔 댓글 ${n(corpus?.examples, "172,157")}건 가운데 뜻이 가까운 두 건입니다.` },
   ];
   return (
-    <section className="hs-section" aria-labelledby="how-title">
-      <Heading level={2} id="how-title">판정 방식</Heading>
-      <dl className="hs-rows">
-        {items.map((item) => (
-          <div key={item.title}>
-            <dt><Heading level={3}>{item.title}</Heading></dt>
-            <dd><Text type="supporting" as="p">{item.body}</Text></dd>
-          </div>
+    <section className="hs-home-line" aria-labelledby="sample-line">
+      <p className="hs-home-note">그중 한 줄 · 좋아요 59 · 모욕·욕설로 판정</p>
+      <blockquote id="sample-line" className="hs-home-quote">자리가 사람을 만든게 아니라 쓰레기를 만들었네</blockquote>
+      <ul className="hs-home-basis" aria-label="이 댓글의 판정 근거">
+        {basis.map((item) => (
+          <li key={item.title}>
+            <h3>{item.title}</h3>
+            <p>{item.body}</p>
+          </li>
         ))}
-      </dl>
-      <div className="hs-stack hs-steps-block">
-        <Heading level={3}>분석은 어떻게 처리되나요?</Heading>
-        <ol className="hs-rows hs-rows--steps">
-          {STEPS.map((step, index) => (
-            <li key={step}>
-              <span className="hs-step-no" aria-hidden>{index + 1}</span>
-              <Text type="supporting" as="p">{step}</Text>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <p className="hs-note">정확도는 학습에 쓰지 않은 공개 데이터 970건(K-HATERS·BEEP)으로 잰 값이라 실제 YouTube 댓글에서는 다를 수 있습니다. AI 판정은 법적 판단이 아니며, 작성자의 성향이나 의도를 진단하지 않습니다. 모을 수 있는 공개 데이터와 명시한 분류 기준 안에서만 해석해주세요.</p>
-      <div className="hs-row">
-        <Button label="판정 방식 자세히" href="/rag-methodology" />
-      </div>
+      </ul>
     </section>
   );
 }

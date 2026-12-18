@@ -21,16 +21,19 @@
  */
 
 :root {
-  --font-family-body: Figtree, "IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-family-heading: Figtree, "IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* Brand (design-handoff/hatescope-redesign/brand/colors.css). Fonts, paper, ink and the
+     signal red as an error/danger color live in the Astryx theme (themes/hatescope). */
+  --hs-data-hate: light-dark(#d93a1e, #ff7a5e);
+  --hs-data-insult: light-dark(#f2a593, #f2a593);
+  --hs-data-normal: light-dark(#c6bfbb, #5a5350);
 
-  --hs-data-hate: light-dark(#c9303a, #ff8a8f);
-  --hs-data-insult: light-dark(#d57113, #ffb072);
-  --hs-data-normal: light-dark(#d4d4d4, #4a4a4a);
-
-  /* Graph ink for the reply network and the methodology flowchart. */
-  --hs-graph-node: light-dark(#5c5c5c, #a8a8a8);
-  --hs-graph-edge: light-dark(#c4c4c4, #5e5e5e);
+  /* Graph ink for the reply network and the methodology flowchart. Authors stay ink:
+     red marks only the replies (edges) that carry hate, never a person. */
+  --hs-graph-node: light-dark(#1b1614, #c6bfbb);
+  /* The one action in red: "분석하기". Lines not yet judged in the home drawing. */
+  --hs-signal: light-dark(#d93a1e, #ff7a5e);
+  --hs-line-pending: light-dark(#ddd8d5, #3a3532);
+  --hs-graph-edge: light-dark(#c6bfbb, #5a5350);
   --hs-graph-line: light-dark(#8f8f8f, #7a7a7a);
 
   /* Text field edge: 3:1 against the surface (the neutral border is 1.5:1). */
@@ -90,7 +93,10 @@ body {
   align-items: center;
   gap: var(--spacing-2);
 }
-.hs-brand-mark { flex: none; width: var(--spacing-5); height: var(--spacing-5); display: block; }
+.hs-brand, .hs-brand picture { flex: none; display: inline-flex; }
+/* The wordmark keeps its size: 32px tall on wide screens, never under the 24px minimum. */
+.hs-wordmark { display: block; flex: none; max-width: none; height: 32px; width: calc(32px * 580 / 95); }
+@media (max-width: 720px) { .hs-wordmark { height: 24px; width: calc(24px * 580 / 95); } }
 
 .hs-header-end { display: flex; align-items: center; gap: var(--spacing-2); }
 .hs-account-trigger { padding: 2px; border: 0; border-radius: var(--radius-full); background: transparent; cursor: pointer; display: inline-flex; }
@@ -412,3 +418,80 @@ body {
 .hs-section > .hs-split { margin-top: var(--spacing-4); }
 .hs-callout .hs-list { font-size: var(--text-supporting-size); }
 .hs-callout a, .hs-citations a { white-space: nowrap; }
+
+/* ---------- Brand header ---------- */
+
+.hs-header-end { gap: var(--spacing-1) var(--spacing-4); flex-wrap: wrap; justify-content: flex-end; }
+.hs-header-end .astryx-top-nav-item { background: transparent; color: var(--color-text-primary); text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+.hs-header-end .astryx-top-nav-item:hover { background: transparent; text-decoration-thickness: 3px; }
+.hs-header-end .astryx-top-nav-item[aria-current="page"] { text-decoration-thickness: 3px; font-weight: var(--font-weight-semibold); }
+
+/* ---------- Home (search main) ---------- */
+
+.hs-home { max-width: 1184px; margin: 0 auto; padding: 0 var(--hs-gutter); font-size: 17px; line-height: 1.65; color: var(--color-text-primary); }
+.hs-home-note { margin: 0; color: var(--color-text-secondary); font-size: 15px; line-height: 1.6; }
+.hs-home-lead { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 48px 64px; padding-top: 36px; }
+.hs-home-intro { flex: 1 1 400px; min-width: 0; padding-top: 28px; }
+.hs-home-title { margin: 0; font-weight: 700; font-size: clamp(38px, 4.9vw, 62px); line-height: 1.22; letter-spacing: -0.035em; }
+
+.hs-analyze { margin-top: 52px; display: flex; flex-direction: column; gap: var(--spacing-2); }
+.hs-analyze-label { font-weight: 600; }
+.hs-analyze-field { display: flex; align-items: flex-end; gap: 12px; border-bottom: 3px solid var(--color-text-primary); }
+.hs-analyze-field[data-invalid] { border-bottom-color: var(--color-text-error); }
+.hs-analyze-field:focus-within { outline: 3px solid var(--color-text-primary); outline-offset: 3px; }
+.hs-analyze-field input { flex: 1 1 0; min-width: 0; height: 60px; padding: 0; font: inherit; font-size: 22px; color: var(--color-text-primary); background: transparent; border: 0; border-radius: 0; outline: none; }
+.hs-analyze-field input::placeholder { color: var(--color-text-secondary); opacity: 1; }
+.hs-analyze-go { flex: none; height: 60px; padding: 0 6px; font: inherit; font-size: 22px; font-weight: 700; color: var(--hs-signal); background: transparent; border: 0; cursor: pointer; }
+.hs-analyze-go:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 6px; }
+.hs-analyze-go:disabled { color: var(--color-text-secondary); cursor: not-allowed; }
+.hs-analyze-error { margin: 0; color: var(--color-text-error); font-size: 15px; }
+.hs-analyze-cost summary { padding: 12px 0; color: var(--color-text-secondary); cursor: pointer; width: fit-content; }
+.hs-analyze-cost summary:focus-visible { outline: 3px solid var(--color-text-primary); outline-offset: 3px; }
+.hs-analyze-cost fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--spacing-2); }
+.hs-analyze-option { display: flex; align-items: flex-start; gap: 12px; padding: 4px 0; cursor: pointer; }
+.hs-analyze-option input { flex: none; width: 20px; height: 20px; margin: 4px 0 0; accent-color: var(--color-text-primary); }
+
+.hs-lines { flex: 0 1 460px; min-width: 0; margin: 0; padding-top: 40px; }
+.hs-lines > svg { display: block; width: 100%; height: auto; }
+.hs-line { fill: none; stroke-width: 6; transition: stroke 120ms linear; }
+.hs-line.is-none { stroke: var(--hs-data-normal); }
+.hs-line.is-group { stroke: var(--hs-data-hate); }
+.hs-line.is-insult { stroke: var(--hs-data-insult); }
+.hs-line.is-pending { stroke: var(--hs-line-pending); }
+.hs-lines-pointer path { stroke: var(--color-text-primary); stroke-width: 1; fill: none; }
+.hs-lines-pointer text { fill: var(--color-text-primary); font-size: 14px; }
+@media (max-width: 900px) { .hs-lines-pointer { display: none; } }
+@media (prefers-reduced-motion: reduce) { .hs-line { transition: none; } }
+.hs-lines figcaption { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+.hs-lines-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; }
+.hs-lines-play { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; margin-right: auto; font: inherit; font-weight: 600; color: var(--color-text-primary); background: transparent; border: 0; cursor: pointer; }
+.hs-lines-play span { text-decoration: underline; text-underline-offset: 5px; }
+.hs-lines-play:focus-visible { outline: 3px solid var(--color-text-primary); outline-offset: 3px; }
+.hs-lines-play svg { width: 22px; height: auto; }
+.hs-mark-ink { fill: var(--color-text-primary); }
+.hs-mark-cell { fill: var(--hs-signal); opacity: 0; }
+.hs-mark-cell[data-on] { opacity: 1; }
+.hs-key { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; }
+.hs-key i { display: inline-block; width: 20px; height: 6px; }
+.hs-key i.is-group { background: var(--hs-data-hate); }
+.hs-key i.is-insult { background: var(--hs-data-insult); }
+
+.hs-home-line { padding: 88px 0 24px; }
+.hs-home-line > .hs-home-note { margin-bottom: 14px; font-size: 17px; }
+.hs-home-quote { margin: 0; font-size: clamp(27px, 4.1vw, 50px); font-weight: 700; line-height: 1.45; letter-spacing: -0.03em; }
+.hs-home-basis { list-style: none; margin: 48px 0 0; padding: 0; border-top: 2px solid var(--hs-signal); display: flex; flex-wrap: wrap; gap: 32px 40px; }
+.hs-home-basis li { flex: 1 1 290px; min-width: 0; position: relative; padding-top: 30px; }
+.hs-home-basis li::before { content: ""; position: absolute; left: 0; top: 0; width: 2px; height: 20px; background: var(--hs-signal); }
+.hs-home-basis h3 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
+.hs-home-basis p { margin: 0; max-width: 320px; }
+
+.hs-home-close { padding: 104px 0 88px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 40px 64px; }
+.hs-home-more { flex: 1 1 440px; font-size: clamp(28px, 3.4vw, 42px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.35; color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--hs-signal); text-decoration-thickness: 3px; text-underline-offset: 9px; }
+.hs-home-more:focus-visible { outline: 3px solid var(--color-text-primary); outline-offset: 4px; }
+.hs-home-close .hs-home-note { flex: 0 1 460px; font-size: 17px; }
+/* Narrow screens: the links drop under the wordmark instead of running into it (handoff: mobile header). */
+@media (max-width: 720px) {
+  .astryx-top-nav { flex-wrap: wrap; height: auto; row-gap: var(--spacing-1); }
+  .astryx-top-nav > :has(> .hs-header-end) { flex-basis: 100%; margin-inline-start: 0; }
+  .hs-header-end { width: 100%; justify-content: flex-start; }
+}

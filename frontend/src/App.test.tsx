@@ -14,8 +14,9 @@ describe("public navigation", () => {
       </MemoryRouter>,
     );
 
-    expect(html).toContain("HateScope");
-    expect(html).toContain("YouTube 댓글과 자막의 혐오표현을 한 줄씩 판정하고, 근거를 함께 보여줍니다.");
+    expect(html).toContain('alt="HATESCOPE"');
+    expect(html).toContain("한 줄씩 읽고");
+    expect(html).toContain("AI 판정은 법적 판단이 아닙니다");
     expect(html).toContain("방법론");
     expect(html).not.toContain("API 문서");
     expect(html).not.toContain('href="/docs"');
@@ -84,7 +85,7 @@ describe("hate comment evidence", () => {
 });
 
 describe("analysis tier picker", () => {
-  it("turns a prefilter / no-prefilter pair into one Jev switch", () => {
+  it("opens the cost line to one Jev checkbox for a prefilter / no-prefilter pair", () => {
     const base = { model: "claude-haiku-5-5", benchmark_accuracy: 0.767, benchmark_f1: 0.818 };
     const tiers = [
       { ...base, key: "economy", label: "절약", summary: "s", model_label: "Jev 1.14 + Claude Haiku 5.5", jev_prefilter: true, usd_per_1000_comments: 1.25 },
@@ -93,13 +94,12 @@ describe("analysis tier picker", () => {
     const off = renderToStaticMarkup(<TierPicker value="standard" onChange={() => undefined} disabled={false} tiers={tiers} />);
     const on = renderToStaticMarkup(<TierPicker value="economy" onChange={() => undefined} disabled={false} tiers={tiers} />);
 
-    expect(off).toContain("가벼운 모델(Jev)로 먼저 거르기");
-    expect(off).toContain('role="switch"');
+    expect(off).toContain("<summary>댓글 1,000개에 약 $1.45</summary>");
+    expect(on).toContain("<summary>댓글 1,000개에 약 $1.25</summary>");
+    expect(off).toContain('type="checkbox"');
     expect(off).not.toContain('type="radio"');
-    expect(off).toContain("모든 댓글을 AI가 판정합니다. 댓글 1,000개당 약 $1.45");
-    expect(off).toContain("켜면 약 14% 저렴해집니다");
-    expect(on).toContain("댓글 1,000개당 약 $1.25 (끌 때보다 약 14% 저렴)");
-    expect(on).toContain("정확도는 켜도 꺼도 77%로 같습니다");
+    expect(off).toContain("가벼운 모델(Jev)로 먼저 거르기. 약 14% 싸지고 정확도는 77%로 같습니다.");
+    expect(on).toMatch(/type="checkbox"[^>]*checked/);
   });
 
   it("shows plain labels with the model name and measured figures", () => {
@@ -119,8 +119,7 @@ describe("analysis tier picker", () => {
     expect(html).toContain("Claude Haiku 4.5");
     expect(html).toContain("정확도 75%");
     expect(html).toContain("댓글 1,000개당 약 $6.20");
-    // The process steps moved to the home's 판정 방식 section; the picker keeps only the cost line.
-    expect(html).toContain("비용은 등록한 Anthropic 키로 청구되며");
-    expect(html).not.toContain("분석은 어떻게 처리되나요?");
+    expect(html).toContain('type="radio"');
+    expect(html).toContain("비용은 등록한 Anthropic 키로 청구되는 추정치");
   });
 });
