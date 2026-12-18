@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>HATESCOPE 검색</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#F7F6F5;word-break:keep-all;overflow-wrap:anywhere}
+a{color:#1B1614;text-underline-offset:5px}a:hover{text-decoration-thickness:3px}
+button,summary{cursor:pointer}
+input::placeholder{color:#6B635E;opacity:1}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #1B1614;outline-offset:3px}
+@media (max-width:900px){.wide{display:none!important}}
+</style>
+</helmet>
+<div style="background: #F7F6F5; color: #1B1614; font-family: 'IBM Plex Sans KR', sans-serif; font-size: 17px; line-height: 1.65">
+<header style="max-width: 1184px; margin: 0 auto; box-sizing: border-box; padding-left: 32px; padding-right: 32px; padding-top: 22px; padding-bottom: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px"><a href="Search4.dc.html" style="display: inline-flex; align-items: center; min-height: 44px"><svg viewBox="8 4 580 95" role="img" aria-label="HATESCOPE" style="display: block; height: 32px; width: auto; max-width: 100%"><path fill="#1B1614" d="M8 4H40V80L8 99ZM60 4H92V80H60Z"></path><path fill="#D93A1E" d="M45 32H55V52H45Z"></path><path fill="#1B1614" transform="translate(112.69 66.68) scale(0.7173)" d="M53.8 0V-26.1H29.5V0H7.4V-68.8H29.5V-43.7H53.8V-68.8H75.9V0ZM134.8 0 131.9 -9.7H107.8L104.9 0H82.3L107.4 -68.8H133.1L158.2 0ZM112.4 -25.1H127.3L120.1 -49.6H119.7ZM204.1 -51.2V0H182V-51.2H159.4V-68.8H226.6V-51.2ZM234.7 -68.8H294.2V-52.3H256.8V-42.8H288.8V-27H256.8V-16.5H294.9V0H234.7ZM364.2 -48.8V-47.6H343.5V-48Q343.5 -51 341.3 -53Q339.1 -55 334.6 -55Q330.2 -55 327.9 -53.7Q325.5 -52.4 325.5 -50.5Q325.5 -47.8 328.7 -46.5Q331.9 -45.2 339 -43.8Q347.3 -42.1 352.6 -40.2Q358 -38.4 362 -34.2Q366 -30 366.1 -22.8Q366.1 -10.6 357.9 -4.7Q349.6 1.2 335.8 1.2Q319.7 1.2 310.8 -4.2Q301.8 -9.6 301.8 -23.3H322.7Q322.7 -18.1 325.4 -16.4Q328.1 -14.6 333.8 -14.6Q338 -14.6 340.8 -15.5Q343.5 -16.4 343.5 -19.2Q343.5 -21.7 340.4 -23Q337.4 -24.2 330.5 -25.6Q322.1 -27.4 316.6 -29.4Q311.1 -31.3 307 -35.8Q302.9 -40.3 302.9 -48Q302.9 -59.3 311.6 -64.7Q320.4 -70 333.8 -70Q347 -70 355.5 -64.7Q364 -59.3 364.2 -48.8ZM441 -40.5H419.9Q419.9 -46.5 416.8 -50Q413.6 -53.5 407.8 -53.5Q401.1 -53.5 397.9 -49.3Q394.8 -45.1 394.8 -37.6V-31.2Q394.8 -23.8 397.9 -19.6Q401.1 -15.3 407.6 -15.3Q414 -15.3 417.3 -18.6Q420.6 -21.9 420.6 -27.9H441Q441 -13.8 432.4 -6.3Q423.7 1.2 407.9 1.2Q390.3 1.2 381.2 -7.8Q372.2 -16.8 372.2 -34.4Q372.2 -52 381.2 -61Q390.3 -70 407.9 -70Q423.2 -70 432.1 -62.4Q441 -54.7 441 -40.5ZM522.3 -34.4Q522.3 -17 512.6 -7.9Q502.9 1.2 485.1 1.2Q467.3 1.2 457.6 -7.9Q448 -16.9 448 -34.4Q448 -51.9 457.6 -61Q467.3 -70 485.1 -70Q502.9 -70 512.6 -60.9Q522.3 -51.8 522.3 -34.4ZM470.6 -37.6V-31.2Q470.6 -23.9 474.3 -19.6Q478 -15.3 485.1 -15.3Q492.2 -15.3 495.9 -19.6Q499.7 -23.9 499.7 -31.2V-37.6Q499.7 -44.9 495.9 -49.2Q492.2 -53.5 485.1 -53.5Q478 -53.5 474.3 -49.2Q470.6 -44.9 470.6 -37.6ZM592.8 -46.2V-44.9Q592.8 -38.5 590 -33.3Q587.2 -28.1 582.2 -25.2Q577.2 -22.2 570.8 -22.2H554.3V0H532.2V-68.8H570.8Q577.2 -68.8 582.2 -65.8Q587.2 -62.9 590 -57.8Q592.8 -52.6 592.8 -46.2ZM554.3 -38.3H563.4Q566.9 -38.3 568.6 -40.1Q570.4 -41.9 570.4 -45V-45.8Q570.4 -49 568.6 -50.8Q566.9 -52.5 563.4 -52.5H554.3ZM602.4 -68.8H661.9V-52.3H624.5V-42.8H656.5V-27H624.5V-16.5H662.6V0H602.4Z"></path></svg></a><a href="Report4.dc.html" style="margin-left: auto; padding: 10px 0">샘플 보고서</a><a href="#login" style="padding: 10px 0">Google 로그인</a></header><section style="max-width: 1184px; margin: 0 auto; box-sizing: border-box; padding-left: 32px; padding-right: 32px; padding-top: 36px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 48px 64px">
+<div style="flex: 1 1 400px; min-width: 0; padding-top: 28px">
+<h1 style="margin: 0; font-weight: 700; font-size: clamp(38px, 4.9vw, 62px); line-height: 1.22; letter-spacing: -0.035em">유튜브 댓글,<br>한 줄씩 읽고<br>근거를 답니다</h1>
+<form style="margin-top: 52px">
+<label for="url" style="display: block; font-weight: 600">영상 주소</label>
+<div style="display: flex; align-items: flex-end; gap: 12px; border-bottom: 3px solid #1B1614">
+<input id="url" type="url" placeholder="https://youtu.be/…" style="flex: 1 1 0; min-width: 0; box-sizing: border-box; height: 60px; padding: 0; font: inherit; font-size: 22px; color: #1B1614; background: transparent; border: 0; border-radius: 0">
+<button type="button" style="flex: none; height: 60px; padding: 0 6px; font: inherit; font-size: 22px; font-weight: 700; color: #D93A1E; background: transparent; border: 0">분석하기</button>
+</div>
+<details style="margin-top: 6px"><summary style="padding: 12px 0; color: #5F5853">댓글 1,000개에 약 $1.45</summary><label style="display: flex; align-items: flex-start; gap: 12px; padding: 4px 0 8px"><input type="checkbox" style="width: 20px; height: 20px; margin: 4px 0 0; accent-color: #1B1614"><span>가벼운 모델(Jev)로 먼저 거르기. 약 14% 싸지고 정확도는 77%로 같습니다.</span></label><div style="color: #5F5853">로그인이 필요하고, 비용은 등록한 Anthropic 키로 청구되는 추정치입니다.</div></details>
+</form>
+</div>
+<div style="flex: 0 1 460px; min-width: 0; padding-top: 40px">
+<svg viewBox="0 0 460 360" role="img" aria-label="댓글 24개를 선으로 그린 그림. 8개는 집단 혐오, 8개는 모욕·욕설" style="display: block; width: 100%; height: auto"><g fill="none" stroke-width="6"><path stroke="#C6BFBB" d="M0 7.5h28.8"></path><path stroke="#C6BFBB" d="M0 22.5h92"></path><path stroke="#C6BFBB" d="M0 37.5h241.5"></path><path stroke="#DDD8D5" d="M0 52.5h460"></path><path stroke="#D93A1E" opacity="{{ o3 }}" d="M0 52.5h460"></path><path stroke="#DDD8D5" d="M0 67.5h241.5"></path><path stroke="#F2A593" opacity="{{ o4 }}" d="M0 67.5h241.5"></path><path stroke="#C6BFBB" d="M0 82.5h230"></path><path stroke="#DDD8D5" d="M0 97.5h460"></path><path stroke="#F2A593" opacity="{{ o6 }}" d="M0 97.5h460"></path><path stroke="#DDD8D5" d="M0 112.5h189.8"></path><path stroke="#D93A1E" opacity="{{ o7 }}" d="M0 112.5h189.8"></path><path stroke="#C6BFBB" d="M0 127.5h149.5"></path><path stroke="#DDD8D5" d="M0 142.5h224.2"></path><path stroke="#D93A1E" opacity="{{ o9 }}" d="M0 142.5h224.2"></path><path stroke="#DDD8D5" d="M0 157.5h207"></path><path stroke="#F2A593" opacity="{{ o10 }}" d="M0 157.5h207"></path><path stroke="#DDD8D5" d="M0 172.5h155.2"></path><path stroke="#F2A593" opacity="{{ o11 }}" d="M0 172.5h155.2"></path><path stroke="#DDD8D5" d="M0 187.5h86.2"></path><path stroke="#D93A1E" opacity="{{ o12 }}" d="M0 187.5h86.2"></path><path stroke="#DDD8D5" d="M0 202.5h333.5"></path><path stroke="#F2A593" opacity="{{ o13 }}" d="M0 202.5h333.5"></path><path stroke="#DDD8D5" d="M0 217.5h120.8"></path><path stroke="#F2A593" opacity="{{ o14 }}" d="M0 217.5h120.8"></path><path stroke="#DDD8D5" d="M0 232.5h57.5"></path><path stroke="#F2A593" opacity="{{ o15 }}" d="M0 232.5h57.5"></path><path stroke="#C6BFBB" d="M0 247.5h304.8"></path><path stroke="#C6BFBB" d="M0 262.5h63.2"></path><path stroke="#DDD8D5" d="M0 277.5h97.8"></path><path stroke="#D93A1E" opacity="{{ o18 }}" d="M0 277.5h97.8"></path><path stroke="#DDD8D5" d="M0 292.5h253"></path><path stroke="#D93A1E" opacity="{{ o19 }}" d="M0 292.5h253"></path><path stroke="#DDD8D5" d="M0 307.5h212.8"></path><path stroke="#D93A1E" opacity="{{ o20 }}" d="M0 307.5h212.8"></path><path stroke="#DDD8D5" d="M0 322.5h253"></path><path stroke="#D93A1E" opacity="{{ o21 }}" d="M0 322.5h253"></path><path stroke="#C6BFBB" d="M0 337.5h373.8"></path><path stroke="#DDD8D5" d="M0 352.5h184"></path><path stroke="#F2A593" opacity="{{ o23 }}" d="M0 352.5h184"></path></g><g class="wide"><path d="M161 172.5H218" stroke="#1B1614" stroke-width="1"></path><text x="225" y="177.5" font-size="14" fill="#1B1614">아래에 펼친 댓글</text></g></svg>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; margin-top: 18px">
+<button type="button" onClick="{{ toggle }}" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; margin-right: auto; font: inherit; font-weight: 600; color: #1B1614; background: transparent; border: 0"><svg viewBox="8 4 84 95" aria-hidden="true" style="width: 22px; height: auto"><path fill="#1B1614" d="M8 4H40V80L8 99ZM60 4H92V80H60Z"></path><path fill="#D93A1E" opacity="{{ cross }}" d="M44 30H56V54H44Z"></path></svg><span style="text-decoration: underline; text-underline-offset: 5px">{{ label }}</span></button>
+<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 16px"><span style="width: 20px; height: 6px; background: #D93A1E"></span>집단 혐오</span>
+<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 16px"><span style="width: 20px; height: 6px; background: #F2A593"></span>모욕·욕설</span>
+</div>
+<p style="margin: 8px 0 0; font-size: 15px; color: #5F5853">선 하나가 댓글 하나, 길이는 글자 수입니다. 샘플 보고서의 댓글 1,301개 중 24개를 옮겼습니다.</p>
+</div>
+</section>
+
+<section id="basis" style="max-width: 1184px; margin: 0 auto; box-sizing: border-box; padding-left: 32px; padding-right: 32px; padding-top: 88px; padding-bottom: 24px">
+<p style="margin: 0 0 14px; color: #5F5853">그중 한 줄 · 좋아요 59 · 모욕·욕설로 판정</p>
+<p style="margin: 0; font-size: clamp(27px, 4.1vw, 50px); font-weight: 700; line-height: 1.45; letter-spacing: -0.03em">자리가 사람을 만든게 아니라 <span style="position: relative; display: inline-block; background: #FBDDD5">쓰레기<span aria-hidden="true" style="position: absolute; left: 50%; top: 100%; width: 2px; height: 48px; background: #D93A1E"></span></span>를 만들었네</p>
+<div style="height: 2px; margin-top: 48px; background: #D93A1E"></div>
+<div style="display: flex; flex-wrap: wrap; gap: 32px 40px">
+<div style="flex: 1 1 290px; min-width: 0; position: relative; padding-top: 30px"><span aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 2px; height: 20px; background: #D93A1E"></span><h3 style="margin: 0 0 6px; font-size: 20px; font-weight: 700">욕설·모욕·기타 공격</h3><p style="margin: 0; max-width: 320px">분류 기준 16개 항목 중 하나입니다. 사람을 직접 부르는 멸칭이 여기에 듭니다.</p></div>
+<div style="flex: 1 1 290px; min-width: 0; position: relative; padding-top: 30px"><span aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 2px; height: 20px; background: #D93A1E"></span><h3 style="margin: 0 0 6px; font-size: 20px; font-weight: 700">형법 제311조(모욕)</h3><p style="margin: 0; max-width: 320px">국내외 출처 16개를 나눈 58개 조항에서 찾아 인용했습니다.</p></div>
+<div style="flex: 1 1 290px; min-width: 0; position: relative; padding-top: 30px"><span aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 2px; height: 20px; background: #D93A1E"></span><h3 style="margin: 0 0 6px; font-size: 20px; font-weight: 700">K-HATERS 22552번, 36442번</h3><p style="margin: 0; max-width: 320px">사람이 먼저 판정해 둔 댓글 172,157건 가운데 뜻이 가까운 두 건입니다.</p></div>
+</div>
+</section>
+
+<section style="max-width: 1184px; margin: 0 auto; box-sizing: border-box; padding-left: 32px; padding-right: 32px; padding-top: 104px; padding-bottom: 88px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 40px 64px">
+<a href="Report4.dc.html" style="flex: 1 1 440px; font-size: clamp(28px, 3.4vw, 42px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.35; text-decoration-color: #D93A1E; text-decoration-thickness: 3px; text-underline-offset: 9px">나머지 1,300줄은<br>샘플 보고서에 있습니다</a>
+<p style="flex: 0 1 460px; margin: 0; color: #5F5853">사람이 아니라 표현을 판정합니다. 공개 데이터 970건으로 잰 정확도는 76.7%이고, 실제 댓글에서는 다를 수 있습니다. AI 판정은 법적 판단이 아닙니다.</p>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1357}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { n: 24, playing: false }; }
+componentWillUnmount() { clearInterval(this.t); }
+stop() { clearInterval(this.t); this.setState({ playing: false }); }
+toggle() {
+if (this.state.playing) return this.stop();
+if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return this.setState({ n: 24 });
+this.setState({ playing: true, n: this.state.n >= 24 ? 0 : this.state.n });
+clearInterval(this.t);
+this.t = setInterval(() => {
+const n = this.state.n + 1;
+this.setState({ n });
+if (n >= 24) this.stop();
+}, 160);
+}
+renderVals() {
+const n = this.state.n, p = this.state.playing, v = {};
+for (let k = 0; k < 24; k++) v['o' + k] = k < n ? 1 : 0;
+return { ...v, cross: p ? 0 : 1, label: p ? '일시정지' : n >= 24 ? '한 줄씩 판정 보기' : '이어서 보기', toggle: () => this.toggle() };
+}
+}
+</script>
+</body>
+</html>
