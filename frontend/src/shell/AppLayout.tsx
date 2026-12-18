@@ -4,16 +4,26 @@ import { Button } from "@astryxdesign/core/Button";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { TopNav, TopNavItem } from "@astryxdesign/core/TopNav";
-import { Plus } from "lucide-react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useSession } from "../session";
 
 export function AppLayout() {
   return (
-    <AppShell variant="elevated" height="auto" topNav={<Header />}>
+    <AppShell variant="wash" height="auto" topNav={<Header />}>
       <Outlet />
     </AppShell>
+  );
+}
+
+/** The wordmark; the light-on-dark artwork in dark mode, since the ink one disappears there. */
+export function BrandLogo({ height = 24 }: { height?: number }) {
+  const width = Math.round((height * 580) / 95);
+  return (
+    <picture>
+      <source srcSet="/brand/hatescope-logo-reverse.svg" media="(prefers-color-scheme: dark)" />
+      <img src="/brand/hatescope-logo.svg" alt="HATESCOPE" width={width} height={height} className="hs-wordmark" />
+    </picture>
   );
 }
 
@@ -22,6 +32,7 @@ function Header() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const active = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+  const onHome = pathname === "/";
 
   async function onSignOut() {
     await signOut();
@@ -31,20 +42,17 @@ function Header() {
   return (
     <TopNav
       label="주 메뉴"
-      heading={<Link className="hs-brand" to="/"><img className="hs-brand-mark" src="/favicon.svg" alt="" width={20} height={20} />HateScope</Link>}
-      startContent={
-        <>
-          {session && <TopNavItem label="내 분석" href="/history" isSelected={active("/history") || active("/jobs")} />}
-          <TopNavItem label="방법론" href="/rag-methodology" isSelected={active("/rag-methodology")} />
-        </>
-      }
+      heading={<Link className="hs-brand" to="/" aria-label="HATESCOPE 홈"><BrandLogo /></Link>}
       endContent={
         <div className="hs-header-end">
-          <Button variant="primary" size="sm" label="새 분석" icon={<Plus size={16} aria-hidden />} href="/" />
+          <TopNavItem label="샘플 보고서" href="/samples" />
+          <TopNavItem label="방법론" href="/rag-methodology" isSelected={active("/rag-methodology")} />
+          {session && <TopNavItem label="내 분석" href="/history" isSelected={active("/history") || active("/jobs")} />}
+          {!onHome && <TopNavItem label="새 분석" href="/" />}
           {session === undefined ? (
             <Spinner size="sm" aria-label="로그인 상태 확인 중" />
           ) : session === null ? (
-            <Button size="sm" label="Google 로그인" onClick={signIn} />
+            <Button size="sm" variant="ghost" label="Google 로그인" onClick={signIn} />
           ) : (
             <DropdownMenu
               alignment="end"

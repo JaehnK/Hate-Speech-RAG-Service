@@ -1,0 +1,60 @@
+{
+  "name": "hatescope",
+  "like": "neutral",
+  "mode": "both",
+  "settings": [
+    {
+      "thing": "accent",
+      "value": "#1b1614",
+      "source": "dial"
+    },
+    {
+      "thing": "danger",
+      "value": "#d93a1e",
+      "source": "dial"
+    },
+    {
+      "thing": "--color-background-body",
+      "value": "#f7f6f5",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-text-primary",
+      "value": "#1b1614",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-text-secondary",
+      "value": "#5f5853",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-border",
+      "value": "#dad6d3",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "corners",
+      "value": "small",
+      "source": "dial"
+    },
+    {
+      "thing": "font",
+      "value": "IBM Plex Sans KR",
+      "source": "dial",
+      "on": "body"
+    },
+    {
+      "thing": "font",
+      "value": "IBM Plex Sans KR",
+      "source": "dial",
+      "on": "heading"
+    }
+  ],
+  "lifted": [],
+  "palette": "becfca8d938a6447332ce506e700bc3f42fddb88b2338e592502880dca216ef9"
+}

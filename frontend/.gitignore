@@ -1,0 +1,5 @@
+
+# Astryx theme editor: regenerated previews
+themes/*/preview*
+themes/*/sheet*
+themes/*/*.pictures.json
