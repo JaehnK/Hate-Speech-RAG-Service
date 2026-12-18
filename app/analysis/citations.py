@@ -24,6 +24,26 @@ SOURCE_TYPE_LABELS = {
 }
 
 
+# Short names for the report, where the full titles (paper names, statute names) do not fit a line.
+SHORT_TITLES = {
+    "dataset-beep": "BEEP 데이터셋 라벨 기준",
+    "dataset-k-haters-paper": "K-HATERS 데이터셋 라벨 기준",
+    "dataset-k-mhas": "K-MHaS 데이터셋 라벨 기준",
+    "dataset-kold": "KOLD 데이터셋 라벨 기준",
+    "intl-europe": "유럽 혐오표현 기준",
+    "intl-national-laws": "해외 혐오표현 법제",
+    "intl-rabat-plan": "UN 라바트 행동계획",
+    "intl-treaty-bodies": "ICCPR·인종차별철폐위원회 기준",
+    "intl-un-strategy": "UN 혐오표현 전략",
+    "kr-criminal-act-insult": "형법 제311조(모욕)",
+    "kr-kcsc-info-review-rule": "정보통신에 관한 심의규정",
+    "kr-network-act-44-7": "정보통신망법 제44조의7",
+    "kr-nhrck-counter-guide": "인권위 혐오표현 대항 안내서",
+    "kr-nhrck-hate-speech-study-2016": "인권위 혐오표현 실태조사",
+    "platform-youtube-harassment": "YouTube 괴롭힘 정책",
+    "platform-youtube-hate-speech": "YouTube 증오성 발언 정책",
+}
+
 # Internal taxonomy cards have no title of their own; readers should not see "taxonomy:hate_threshold:0".
 TAXONOMY_TITLES = {
     "taxonomy:allowed_categories": "허용 유형 목록",
@@ -59,6 +79,8 @@ def _normative_index(corpus_dir: str = DEFAULT_CORPUS_DIR) -> dict[str, dict[str
         section = first_line.split("] ", 1)[1] if "] " in first_line else first_line
         index[document.doc_id] = {
             "title": document.source_title,
+            "short_title": SHORT_TITLES.get(document.source_id, document.source_title),
+            "source_id": document.source_id,
             "section": section,
             "source_url": document.source_url or "",
             "source_type": document.document_type,
@@ -79,6 +101,7 @@ def describe_citation(item: Any) -> dict[str, Any]:
         enriched.setdefault("source_type", "internal_taxonomy")
         title, section = _taxonomy_title(doc_id)
         enriched.setdefault("title", title)
+        enriched.setdefault("short_title", enriched["title"])
         enriched.setdefault("section", section)
     source_type = enriched.get("source_type")
     if source_type in SOURCE_TYPE_LABELS:

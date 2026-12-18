@@ -166,6 +166,7 @@ export interface ReportComment {
       source_id?: string;
       retrieval_tags?: string[];
       title?: string;
+      short_title?: string;
       section?: string;
       source_url?: string;
       source_type?: string;

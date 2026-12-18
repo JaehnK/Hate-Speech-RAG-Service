@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { categoryLabel, formatPlaybackTime, itemProgressText, ratioPercent, reportIdFromPath } from "./utils";
+import { categoryLabel, formatPlaybackTime, itemProgressText, ratioPercent, readableReasoning, reportIdFromPath } from "./utils";
 
 describe("report helpers", () => {
   it("extracts a report id from an API path", () => {
@@ -36,5 +36,14 @@ describe("report helpers", () => {
 
   it("preserves an unknown category code in the fallback label", () => {
     expect(categoryLabel("future_category")).toBe("알 수 없는 분류 (future_category)");
+  });
+});
+
+describe("readable reasoning", () => {
+  it("turns category codes and output fields into Korean words", () => {
+    expect(readableReasoning("political_actor와 profanity를 함께 선택하고 target_scope는 group으로 판정한다."))
+      .toBe("'정치인·정당·기관 공격'와 '욕설·모욕·기타 공격'를 함께 선택하고 대상 범위는 집단으로 판정한다.");
+    expect(readableReasoning("대상은 한 개인이므로 individual이다. 정치 카테고리는 쓰지 않는다")).toBe("대상은 한 개인이므로 개인 대상이다. 정치 유형는 쓰지 않는다");
+    expect(readableReasoning(null)).toBe("");
   });
 });

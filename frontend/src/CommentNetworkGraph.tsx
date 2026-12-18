@@ -75,8 +75,9 @@ function graphStyle(highlightHate: boolean, palette: GraphPalette): StylesheetJs
         "background-color": palette.node,
         "border-color": palette.surface,
         "border-width": 2,
-        "font-family": "Figtree, 'IBM Plex Sans KR', sans-serif",
-        "font-size": 11,
+        "font-family": "'IBM Plex Sans KR', sans-serif",
+        "font-size": 12,
+        "font-weight": 600,
         color: palette.label,
         label: "",
         "text-background-color": palette.surface,
@@ -88,8 +89,7 @@ function graphStyle(highlightHate: boolean, palette: GraphPalette): StylesheetJs
         "text-max-width": "110px",
       },
     },
-    { selector: "node.risk", style: { "background-color": palette.hate } },
-    { selector: "node.hub", style: { label: "data(label)" } },
+    { selector: "node.hub", style: { label: "data(hubLabel)" } },
     { selector: "node:selected", style: { label: "data(label)", "border-color": palette.selected, "border-width": 4 } },
     {
       selector: "edge",
@@ -180,8 +180,15 @@ export function CommentNetworkGraph({ network, onShowAuthor }: { network: Commen
     .sort((a, b) => b.degree - a.degree || b.inStrength + b.outStrength - (a.inStrength + a.outStrength))
     .slice(0, 10);
 
+  const topReceived = Math.max(0, ...[...nodeValues.values()].map((value) => value.inStrength));
+
   return (
     <div className="hs-stack">
+      {metrics.replyCount > 0 && (
+        <p className="hs-network-lead">
+          답글 {formatCount(metrics.replyCount)}개 중 {formatCount(topReceived)}개가 한 작성자의 댓글에 달렸습니다. 붉은 선은 혐오표현이 담긴 답글입니다.
+        </p>
+      )}
       <div className="hs-toolbar">
         {hasIsolates && (
           <SegmentedControl label="표시할 작성자" value={scope} onChange={setScope} size="lg">
@@ -191,9 +198,9 @@ export function CommentNetworkGraph({ network, onShowAuthor }: { network: Commen
         )}
         <CheckboxInput label="혐오표현 답글 강조" value={highlightHate} onChange={setHighlightHate} />
         <div className="hs-legend" aria-label="그래프 범례">
-          <span><i className="hs-dot" />일반 작성자</span>
-          <span><i className="hs-dot is-hate" />혐오표현을 쓴 작성자</span>
-          <span>화살표는 답글 방향, 굵기는 답글 수 <span className="hs-term">(Edge weight)</span></span>
+          <span><i className="hs-edge-key is-hate" />혐오표현이 담긴 답글</span>
+          <span><i className="hs-edge-key" />그 밖의 답글</span>
+          <span>화살표는 답글 방향, 굵기는 답글 수 <span className="hs-term">(Edge weight)</span>. 작성자에게는 색을 칠하지 않습니다.</span>
         </div>
       </div>
 
@@ -209,13 +216,18 @@ export function CommentNetworkGraph({ network, onShowAuthor }: { network: Commen
           <span className="hs-network-hint">드래그로 이동하고, 작성자나 선을 누르면 자세히 봅니다</span>
         </div>
 
-        <aside className="hs-network-aside">
-          {selectedNode && <NodeDetails node={selectedNode} values={nodeValues.get(selectedNode.node_key)!} onClose={clearSelection} onShowAuthor={onShowAuthor} />}
-          {selectedEdge && <EdgeDetails edge={selectedEdge} onClose={clearSelection} />}
-          <NetworkOverview metrics={metrics} />
-        </aside>
+        {(selectedNode || selectedEdge) && (
+          <aside className="hs-network-aside">
+            {selectedNode && <NodeDetails node={selectedNode} values={nodeValues.get(selectedNode.node_key)!} onClose={clearSelection} onShowAuthor={onShowAuthor} />}
+            {selectedEdge && <EdgeDetails edge={selectedEdge} onClose={clearSelection} />}
+          </aside>
+        )}
       </div>
 
+      <details className="hs-more">
+        <summary>연결망 지표와 작성자 표 보기</summary>
+        <div className="hs-stack">
+          <NetworkOverview metrics={metrics} />
       {authors.length > 0 && (
         <div className="hs-stack">
           <div className="hs-section-header">
@@ -245,6 +257,8 @@ export function CommentNetworkGraph({ network, onShowAuthor }: { network: Commen
           </div>
         </div>
       )}
+        </div>
+      </details>
       <p className="hs-note">답글 관계는 대화가 어디에 몰렸는지만 보여줍니다. 동조나 설득, 혐오가 퍼졌다는 증거는 아니며, 작성자 수치는 댓글 판정을 합친 값일 뿐 그 사람의 성향을 판단하지 않습니다.</p>
     </div>
   );
@@ -316,6 +330,9 @@ function EdgeDetails({ edge, onClose }: { edge: EdgeDetailsData; onClose: () => 
   );
 }
 
+const HUB_LABELS = 6;
+const HUB_MIN_REPLIES = 5;
+
 export function buildNetworkElements(network: CommentNetwork, showAllNodes: boolean): ElementDefinition[] {
   const knownNodeKeys = new Set(network.nodes.map((node) => node.node_key));
   const labels = new Map(network.nodes.map((node) => [node.node_key, node.label || "이름 없는 작성자"]));
@@ -335,6 +352,11 @@ export function buildNetworkElements(network: CommentNetwork, showAllNodes: bool
   const nodeValues = computeNodeMetrics(network);
   const degreeOf = (key: string) => nodeValues.get(key)?.degree ?? 0;
   const maxMetric = Math.max(1, ...nodes.map((node) => node.comment_count + degreeOf(node.node_key)));
+  const received = (key: string) => nodeValues.get(key)?.inStrength ?? 0;
+  const hubs = new Set(
+    [...nodes].sort((a, b) => received(b.node_key) - received(a.node_key)).slice(0, HUB_LABELS)
+      .filter((node) => received(node.node_key) >= HUB_MIN_REPLIES).map((node) => node.node_key),
+  );
   return [
     ...nodes.map((node) => {
       const degree = degreeOf(node.node_key);
@@ -346,9 +368,10 @@ export function buildNetworkElements(network: CommentNetwork, showAllNodes: bool
           id: node.node_key,
           label: node.label || "이름 없는 작성자",
           size,
+          hubLabel: `답글 ${received(node.node_key)}개`,
           networkNode: node,
         },
-        classes: [node.hate_speech_count > 0 ? "risk" : "", degree >= 2 ? "hub" : ""].filter(Boolean).join(" "),
+        classes: hubs.has(node.node_key) ? "hub" : "",
       };
     }),
     ...edges.map((edge, index) => {

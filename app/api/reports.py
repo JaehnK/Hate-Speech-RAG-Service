@@ -82,6 +82,7 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
         result_status: str | None = Query(None, alias="status"),
         category: str | None = None,
         author_channel_id: str | None = None,
+        scope: Literal["group", "individual"] | None = None,
         sort: Literal["collected_at", "like_count"] = "collected_at",
     ) -> dict[str, Any]:
         report = _authorized_report(session, report_id, request, response, settings, resolver)
@@ -114,9 +115,36 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
             and (result_status is None or result.status == result_status)
             and (category is None or category in (result.categories or []))
             and (author_channel_id is None or author_of(comment) == author_channel_id)
+            and (scope is None or target_scope(result) == scope)
         ]
         page = filtered[cursor : cursor + limit]
         return _page([_comment_payload(*row, anonymous, scrub) for row in page], cursor, limit, len(filtered))
+
+    @router.get("/{report_id}/comment-lines")
+    def get_comment_lines(report_id: UUID, request: Request, response: Response, session: SessionDependency) -> dict[str, Any]:
+        """Every comment as one light line (date, length, verdict) plus the most cited standards.
+
+        The report draws all comments at once and ranks the cited sources, which would otherwise
+        mean paging through every comment with its full evidence. Nothing here identifies anyone.
+        """
+        report = _authorized_report(session, report_id, request, response, settings, resolver)
+        rows = session.execute(
+            select(CommentSnapshot.published_at, CommentSnapshot.collected_at, CommentSnapshot.text_original, CommentAnalysisResult)
+            .join(CommentAnalysisResult, CommentAnalysisResult.comment_snapshot_id == CommentSnapshot.id)
+            .where(CommentAnalysisResult.analysis_run_id == report.analysis_run_id)
+            .order_by(func.coalesce(CommentSnapshot.published_at, CommentSnapshot.collected_at), CommentSnapshot.id)
+        ).all()
+        cited: dict[str, int] = {}
+        lines = []
+        for published_at, collected_at, text, result in rows:
+            verdict = "failed" if result.status != "succeeded" else {"group": "group", "individual": "insult"}.get(target_scope(result), "none")
+            lines.append([(published_at or collected_at).isoformat() if (published_at or collected_at) else None, len(text or ""), verdict])
+            if verdict in {"group", "insult"}:
+                # Count each source once per comment, by its short name.
+                for name in {c["short_title"] for c in describe_citations(result.definition_docs_used) if c.get("source_id") and c.get("short_title")}:
+                    cited[name] = cited.get(name, 0) + 1
+        top = sorted(cited.items(), key=lambda item: (-item[1], item[0]))[:6]
+        return {"lines": lines, "citations": [{"title": title, "count": count} for title, count in top]}
 
     @router.get("/{report_id}/script-segments")
     def get_script_segments(
