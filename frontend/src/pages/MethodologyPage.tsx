@@ -6,7 +6,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { getMethodology } from "../api";
-import { RagPipelineFlow } from "../RagPipelineFlow";
+import flowSvg from "../assets/flow.svg?raw";
 import type { Methodology } from "../types";
 import { PageHeader } from "../ui/common";
 
@@ -70,8 +70,14 @@ export function MethodologyPage() {
         {TOC.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
       </nav>
 
-      <MethodSection id="flow" title="판정 흐름" intro="데이터 수집부터 세 가지 근거 찾기, 결과 확인, 답글 네트워크와 보고서 생성까지의 흐름입니다.">
-        <RagPipelineFlow />
+      <MethodSection id="flow" title="판정 흐름" intro="댓글 한 줄이 모이고, (절약 방식이면) 먼저 걸러지고, 근거를 찾아 판정되고, 결과를 확인받아 보고서가 되기까지의 순서입니다.">
+        {/* Inline so the drawing's live text uses the page's IBM Plex Sans KR. */}
+        <div className="hs-flow" tabIndex={0} role="group" aria-label="판정 흐름 모식도. 좁은 화면에서는 옆으로 밀어 볼 수 있습니다." dangerouslySetInnerHTML={{ __html: flowSvg }} />
+        <ol className="hs-visually-hidden">
+          <li>모으고 거르기: 영상 주소, 댓글과 자막 수집, 한 줄씩 나누기, 절약 방식이면 가벼운 모델(Jev)이 혐오 확률이 낮은 댓글을 먼저 혐오 아님으로 거릅니다.</li>
+          <li>근거를 찾아 판정하기: 비슷한 사례 6건, 그 사례가 겹치는 유형으로 좁혀 법령·심의 기준, 따로 분류 기준을 찾은 뒤 판정하고, 형식과 유형 규칙을 확인해 틀리면 한 번 다시 판정합니다.</li>
+          <li>묶어서 보여주기: 결과 모으기, 답글 관계 계산, 보고서.</li>
+        </ol>
       </MethodSection>
 
       <MethodSection id="evidence" title="세 가지 근거">

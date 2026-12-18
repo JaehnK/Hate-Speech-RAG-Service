@@ -31,7 +31,7 @@ describe("methodology page", () => {
       "인과관계",
       "개인 제재",
       "주장하면 안 되는 것",
-      "형식 + 규칙",
+      "형식과 유형 규칙",
       "운영 품질 관리",
     ]) {
       expect(html).toContain(text);
