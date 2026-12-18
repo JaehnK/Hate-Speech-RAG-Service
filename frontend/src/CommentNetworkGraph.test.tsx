@@ -27,7 +27,7 @@ describe("comment network graph", () => {
     const edges = elements.filter((element) => element.group === "edges");
 
     expect(nodes).toHaveLength(2);
-    expect(nodes.find((element) => element.data.id === "author-a")?.classes).toContain("risk");
+    expect(nodes.find((element) => element.data.id === "author-a")?.classes).not.toContain("risk"); // authors are never colored
     expect(edges).toHaveLength(1);
     expect(edges[0].data).toMatchObject({ source: "author-a", target: "author-b" });
     expect(edges[0].classes).toBe("risk");

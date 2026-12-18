@@ -92,13 +92,24 @@ export function getReportNetwork(reportId: string): Promise<CommentNetwork> {
 export interface CommentFilters {
   category?: string;
   authorChannelId?: string;
+  scope?: "group" | "individual";
 }
 
-export function getHateComments(reportId: string, cursor = 0, filters: CommentFilters = {}): Promise<ReportCommentPage> {
+export interface CommentLines {
+  /** [date (ISO) or null, characters, verdict], in posting order. */
+  lines: [string | null, number, "group" | "insult" | "none" | "failed"][];
+  citations: { title: string; count: number }[];
+}
+
+export function getCommentLines(reportId: string): Promise<CommentLines> {
+  return request(`/api/reports/${encodeURIComponent(reportId)}/comment-lines`);
+}
+
+export function getHateComments(reportId: string, cursor = 0, filters: CommentFilters = {}, limit = 200): Promise<ReportCommentPage> {
   const query = new URLSearchParams({
     status: "succeeded",
     sort: "like_count",
-    limit: "200",
+    limit: String(limit),
     cursor: String(cursor),
   });
   // An author's view lists all of their comments: the author table also shows authors with no
@@ -106,6 +117,7 @@ export function getHateComments(reportId: string, cursor = 0, filters: CommentFi
   if (!filters.authorChannelId) query.set("is_hate_speech", "true");
   if (filters.category) query.set("category", filters.category);
   if (filters.authorChannelId) query.set("author_channel_id", filters.authorChannelId);
+  if (filters.scope) query.set("scope", filters.scope);
   return request(`/api/reports/${encodeURIComponent(reportId)}/comments?${query}`);
 }
 

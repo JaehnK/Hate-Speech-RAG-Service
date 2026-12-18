@@ -374,3 +374,28 @@ def test_target_scope_prefers_the_model_field_and_falls_back_to_categories() -> 
     assert target_scope(result(True, ["profanity", "no_target"])) == "individual"
     assert target_scope(result(True, ["gender", "profanity"])) == "group"
     assert target_scope(result(True, ["state_authority", "profanity"], {"target_scope": "individual"})) == "individual"
+
+
+@pytest.mark.asyncio
+async def test_comment_lines_and_scope_filter(tmp_path) -> None:
+    from app.analysis.citations import _normative_index
+
+    statute = next(doc_id for doc_id, entry in _normative_index().items() if entry["source_id"] == "kr-criminal-act-insult")
+    app = _app(tmp_path)
+    with app.state.session_factory.begin() as session:
+        report = _seed_report(session)
+        report_id = report.id
+        reply = session.scalar(select(CommentSnapshot).where(CommentSnapshot.youtube_comment_id == "reply"))
+        result = session.scalar(select(CommentAnalysisResult).where(CommentAnalysisResult.comment_snapshot_id == reply.id))
+        result.definition_docs_used = [{"doc_id": statute}, {"doc_id": statute}, {"doc_id": "taxonomy:hate_threshold:0"}]
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        body = (await client.get(f"/api/reports/{report_id}/comment-lines")).json()
+        group = (await client.get(f"/api/reports/{report_id}/comments", params={"scope": "group"})).json()
+        individual = (await client.get(f"/api/reports/{report_id}/comments", params={"scope": "individual"})).json()
+
+    assert sorted(line[2] for line in body["lines"]) == ["group", "none"]
+    assert all(isinstance(line[1], int) for line in body["lines"])
+    assert body["citations"] == [{"title": "형법 제311조(모욕)", "count": 1}]  # once per comment, taxonomy left out
+    assert [item["youtube_comment_id"] for item in group["items"]] == ["reply"] and group["total"] == 1
+    assert individual["total"] == 0

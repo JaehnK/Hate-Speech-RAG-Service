@@ -1,44 +1,48 @@
 import { Banner } from "@astryxdesign/core/Banner";
-import { BreadcrumbItem, Breadcrumbs } from "@astryxdesign/core/Breadcrumbs";
-import { Button } from "@astryxdesign/core/Button";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Heading } from "@astryxdesign/core/Heading";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Spinner } from "@astryxdesign/core/Spinner";
-import { Text } from "@astryxdesign/core/Text";
-import { Download, FileText, ShieldCheck, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 
-import { type CommentFilters, createExport, getExport, getHateComments, getReport, getReportNetwork, getScriptSegments } from "../api";
-import { HateCommentCard } from "../report/HateCommentCard";
+import { type CommentFilters, type CommentLines, createExport, getCommentLines, getExport, getHateComments, getReport, getReportNetwork, getScriptSegments } from "../api";
 import { errorMessage } from "../labels";
-import { useSession } from "../session";
+import { HateCommentCard, VERDICT_LABELS } from "../report/HateCommentCard";
 import type { CommentNetwork, Report, ReportComment, ReportCommentPage, ReportScriptSegment, ReportScriptSegmentPage } from "../types";
 import { ErrorState, LoadingState } from "../ui/common";
-import { categoryLabel, formatDate, formatNumber, formatPlaybackTime, ratioPercent } from "../utils";
+import { categoryLabel, formatDate, formatNumber, formatPlaybackTime, ratioPercent, readableReasoning } from "../utils";
+
+/*
+ * Report, after design-handoff/hatescope-redesign/design/source/Report4.dc.html:
+ * donut and a sentence whose numbers filter everything below, all comments as a strip,
+ * comments with their grounds in the margin, top types and cited sources, the transcript,
+ * and the reply graph (red on replies only).
+ */
 
 const CommentNetworkGraph = lazy(() => import("../CommentNetworkGraph").then((module) => ({ default: module.CommentNetworkGraph })));
 
-type Scope = "all" | "group" | "individual";
-const PAGE_SIZE = 20;
+type Pick = "group" | "insult" | "none" | null;
 type ActiveFilter = { kind: "category"; value: string } | { kind: "author"; value: string; label: string } | null;
+
+const PAGE = 40;
 
 export function ReportPage() {
   const { reportId = "" } = useParams();
-  const { session } = useSession();
   const [report, setReport] = useState<Report | null>(null);
+  const [lines, setLines] = useState<CommentLines | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [pick, setPick] = useState<Pick>(null);
   const [filter, setFilter] = useState<ActiveFilter>(null);
 
   useEffect(() => {
     let active = true;
     setReport(null);
+    setLines(null);
     setError(null);
+    setPick(null);
     setFilter(null);
     void getReport(reportId).then((value) => { if (active) setReport(value); }).catch((cause) => { if (active) setError(errorMessage(cause)); });
+    void getCommentLines(reportId).then((value) => { if (active) setLines(value); }).catch(() => undefined);
     return () => { active = false; };
   }, [reportId]);
 
@@ -60,144 +64,184 @@ export function ReportPage() {
   if (error) return <ErrorState message={error} />;
   if (!report) return <LoadingState label="보고서를 불러오는 중입니다" />;
 
-  const title = report.video.title ?? report.title;
+  const toComments = () => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" });
   const showAuthor = (authorKey: string, label: string) => {
     if (authorKey.startsWith("anonymous:")) return;
+    setPick(null);
     setFilter({ kind: "author", value: authorKey, label });
-    document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    toComments();
   };
+  const collected = report.collection_summary.comments_collected + report.collection_summary.replies_collected;
 
   return (
-    <div className="hs-page">
-      <Breadcrumbs label="경로">
-        {session ? <BreadcrumbItem href="/history">내 분석</BreadcrumbItem> : <BreadcrumbItem href="/#samples">공개 샘플</BreadcrumbItem>}
-        <BreadcrumbItem>보고서</BreadcrumbItem>
-      </Breadcrumbs>
-
-      <header className="hs-video-header">
-        <div className="hs-thumb hs-thumb--md">{report.video.thumbnail_url ? <img src={report.video.thumbnail_url} alt="" /> : <FileText size={28} aria-hidden />}</div>
-        <div className="hs-stack hs-stack--tight hs-grow">
-          <Heading level={1} maxLines={2} wordBreak="break-word">{title}</Heading>
-          <Text type="supporting">{report.video.channel_title ?? "채널 정보 없음"} · 분석 {formatDate(report.created_at)}</Text>
-        </div>
-        <div className="hs-row">
-          <Button size="sm" label="HTML 내려받기" icon={<Download size={16} aria-hidden />} isLoading={exporting === "html"} isDisabled={exporting !== null && exporting !== "html"} onClick={() => void exportReport("html")} />
-          <Button size="sm" label="Excel 내려받기" icon={<Download size={16} aria-hidden />} isLoading={exporting === "xlsx"} isDisabled={exporting !== null && exporting !== "xlsx"} onClick={() => void exportReport("xlsx")} />
+    <div className="hs-report">
+      <header className="hs-report-head">
+        <h1>{report.video.title ?? report.title}</h1>
+        <div className="hs-report-downloads">
+          <button type="button" className="hs-textlink" onClick={() => void exportReport("html")} disabled={exporting !== null} aria-busy={exporting === "html"}>{exporting === "html" ? "만드는 중…" : "HTML 내려받기"}</button>
+          <button type="button" className="hs-textlink" onClick={() => void exportReport("xlsx")} disabled={exporting !== null} aria-busy={exporting === "xlsx"}>{exporting === "xlsx" ? "만드는 중…" : "Excel 내려받기"}</button>
         </div>
       </header>
+      <p className="hs-home-note">{[report.video.channel_title, `${formatDate(report.created_at)} 분석`, `댓글과 답글 ${formatNumber(collected)}개`].filter(Boolean).join(" · ")}</p>
 
       {exportError && <Banner status="error" title="내려받지 못했습니다" description={exportError} isDismissable onDismiss={() => setExportError(null)} />}
-      {report.failure_summary.length > 0 && (
-        <Banner status="warning" title="일부 단계를 건너뛰었습니다" description="아래 결과는 모을 수 있었던 데이터만으로 만든 것입니다." />
-      )}
+      {report.failure_summary.length > 0 && <Banner status="warning" title="일부 단계를 건너뛰었습니다" description="아래 결과는 모을 수 있었던 데이터만으로 만든 것입니다." />}
 
-      {report.is_public_sample && <p className="hs-note">공개 샘플은 작성자를 실제 계정과 연결되지 않는 가명으로 보여줍니다. 같은 작성자는 모든 공개 샘플에서 같은 이름으로 나옵니다.</p>}
-      <Overview report={report} onCategory={(category) => { setFilter({ kind: "category", value: category }); document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
-      <CommentsSection reportId={reportId} report={report} filter={filter} onClearFilter={() => setFilter(null)} />
+      <Overview report={report} lines={lines} pick={pick} onPick={(next) => { setFilter(null); setPick(next); }} />
+      <CommentsSection
+        reportId={reportId}
+        report={report}
+        pick={pick}
+        filter={filter}
+        onClear={() => { setPick(null); setFilter(null); }}
+      />
+      <TypesAndSources report={report} lines={lines} onCategory={(value) => { setPick(null); setFilter({ kind: "category", value }); toComments(); }} />
       <ScriptSection reportId={reportId} report={report} />
       <NetworkSection reportId={reportId} onShowAuthor={showAuthor} />
+      {report.is_public_sample && <p className="hs-home-note hs-report-foot">공개 샘플은 작성자를 실제 계정과 연결되지 않는 가명으로 보여줍니다. 본문 속 @아이디도 같은 방식으로 바꿨습니다.</p>}
     </div>
   );
 }
 
-function Overview({ report, onCategory }: { report: Report; onCategory: (category: string) => void }) {
+/* ---------- Donut, sentence and strip ---------- */
+
+function Overview({ report, lines, pick, onPick }: { report: Report; lines: CommentLines | null; pick: Pick; onPick: (pick: Pick) => void }) {
   const summary = report.comment_analysis_summary;
   const judged = summary.succeeded;
   const split = summary.group_hate_count !== undefined;
-  const group = split ? summary.group_hate_count ?? 0 : summary.hate_speech_count;
-  const insult = split ? summary.insult_count ?? 0 : 0;
-  // Shares are of judged comments only, so failed comments never count as "normal".
-  const groupPct = ratioPercent(group, judged);
-  const insultPct = ratioPercent(insult, judged);
-  const normalPct = Math.max(0, 100 - groupPct - insultPct);
-  const categories = Object.entries(summary.category_distribution).filter(([name]) => name !== "unclassified").sort((a, b) => b[1] - a[1]);
-  const maxCount = Math.max(1, ...categories.map(([, count]) => count));
-  const collected = report.collection_summary.comments_collected + report.collection_summary.replies_collected;
+  const counts = {
+    group: split ? summary.group_hate_count ?? 0 : summary.hate_speech_count,
+    insult: split ? summary.insult_count ?? 0 : 0,
+    none: Math.max(0, judged - summary.hate_speech_count),
+  };
+  const pct = (count: number) => ratioPercent(count, judged);
+  const center = pick ? [pct(counts[pick]), VERDICT_LABELS[pick]] as const : [pct(counts.group + counts.insult), split ? "혐오·모욕" : "혐오표현"] as const;
+  const choose = (next: Exclude<Pick, null>) => () => onPick(pick === next ? null : next);
+  const failedLengths = lines?.lines.filter((line) => line[2] === "failed").map((line) => line[1]) ?? [];
 
   return (
-    <section className="hs-section" aria-labelledby="overview-title">
-      <Heading level={2} id="overview-title" accessibilityLevel={2}>요약</Heading>
-      <dl className="hs-stats">
-        <div><dt>모은 댓글·답글</dt><dd>{formatNumber(collected)}</dd></div>
-        <div><dt>판정 완료</dt><dd>{formatNumber(judged)}</dd></div>
-        {split ? (
-          <>
-            <div><dt>집단 혐오</dt><dd>{groupPct.toFixed(1)}%</dd></div>
-            <div><dt>모욕·욕설</dt><dd>{insultPct.toFixed(1)}%</dd></div>
-          </>
-        ) : <div><dt>혐오표현</dt><dd>{groupPct.toFixed(1)}%</dd></div>}
-        {summary.failed > 0 && <div><dt>판정 실패</dt><dd>{formatNumber(summary.failed)}</dd></div>}
-      </dl>
-
-      <div className="hs-split">
-        <div className="hs-main hs-stack">
-          <Heading level={3}>판정 분포</Heading>
-          <div className="hs-data-bar hs-data-bar--lg" role="img" aria-label={`판정한 댓글 ${formatNumber(judged)}개 중 집단 혐오 ${groupPct.toFixed(1)}%, 모욕·욕설 ${insultPct.toFixed(1)}%, 혐오 아님 ${normalPct.toFixed(1)}%`}>
-            <span className="is-hate" style={{ width: `${groupPct}%` }} />
-            <span className="is-insult" style={{ width: `${insultPct}%` }} />
-          </div>
-          <div className="hs-legend">
-            <span><i className="hs-swatch is-hate" />{split ? "집단 혐오" : "혐오표현"} {groupPct.toFixed(1)}%</span>
-            {split && <span><i className="hs-swatch is-insult" />모욕·욕설 {insultPct.toFixed(1)}%</span>}
-            <span><i className="hs-swatch is-normal" />혐오 아님 {normalPct.toFixed(1)}%</span>
-          </div>
-          <p className="hs-note">비율은 판정을 마친 댓글 {formatNumber(judged)}개 기준입니다{summary.failed > 0 ? ` (판정 실패 ${formatNumber(summary.failed)}개 제외)` : ""}.</p>
-        </div>
-        <div className="hs-aside hs-stack">
-          <Heading level={3}>유형별 댓글 수</Heading>
-          {categories.length ? (
-            <ul className="hs-category-list">
-              {categories.map(([name, count]) => (
-                <li key={name}>
-                  <button type="button" onClick={() => onCategory(name)} aria-label={`${categoryLabel(name)} 댓글 ${formatNumber(count)}개 보기`}>
-                    <span className="hs-category-name">{categoryLabel(name)}</span>
-                    <span className="hs-category-bar"><span style={{ width: `${(count / maxCount) * 100}%` }} /></span>
-                    <span className="hs-category-count">{formatNumber(count)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : <Text type="supporting">혐오 유형으로 분류된 댓글이 없습니다.</Text>}
+    <section className="hs-overview" aria-label="판정 요약">
+      <div className="hs-overview-top">
+        <Donut counts={counts} pick={pick} center={center} judged={judged} />
+        <div className="hs-overview-text">
+          <p className="hs-sentence">
+            댓글 {formatNumber(judged)}개 가운데{" "}
+            <NumberButton verdict="group" count={counts.group} pick={pick} onClick={choose("group")} />는 {split ? "집단 혐오" : "혐오표현"}
+            {split && <>, <NumberButton verdict="insult" count={counts.insult} pick={pick} onClick={choose("insult")} />는 모욕·욕설</>}로 판정했습니다.{" "}
+            <NumberButton verdict="none" count={counts.none} pick={pick} onClick={choose("none")} />는 혐오가 아닙니다.
+          </p>
+          <p className="hs-home-note">
+            숫자를 누르면 그 댓글만 남습니다.
+            {summary.failed > 0 && (failedLengths.length > 0
+              ? ` ${formatNumber(Math.min(...failedLengths))}자${failedLengths.length > 1 ? " 이상" : ""}인 댓글 ${formatNumber(summary.failed)}개는 판정에 실패해 뺐습니다.`
+              : ` 댓글 ${formatNumber(summary.failed)}개는 판정에 실패해 뺐습니다.`)}
+          </p>
         </div>
       </div>
+      {lines && lines.lines.length > 0 && <Strip lines={lines} pick={pick} />}
     </section>
   );
 }
 
-function CommentsSection({ reportId, report, filter, onClearFilter }: { reportId: string; report: Report; filter: ActiveFilter; onClearFilter: () => void }) {
+function NumberButton({ verdict, count, pick, onClick }: { verdict: Exclude<Pick, null>; count: number; pick: Pick; onClick: () => void }) {
+  return (
+    <button type="button" className="hs-number" data-verdict={verdict} aria-pressed={pick === verdict} onClick={onClick}>
+      {formatNumber(count)}개
+    </button>
+  );
+}
+
+function Donut({ counts, pick, center, judged }: { counts: Record<"group" | "insult" | "none", number>; pick: Pick; center: readonly [number, string]; judged: number }) {
+  const order = ["group", "insult", "none"] as const;
+  let offset = 0;
+  const gap = 0.3;
+  const label = order.map((key) => `${VERDICT_LABELS[key]} ${ratioPercent(counts[key], judged).toFixed(1)}%`).join(", ");
+  return (
+    <div className="hs-donut">
+      <svg viewBox="0 0 200 200" role="img" aria-label={label}>
+        <g transform="rotate(-90 100 100)">
+          {order.map((key) => {
+            const share = judged ? (counts[key] / judged) * 100 : 0;
+            const arc = Math.max(0, share - gap);
+            const circle = <circle key={key} className={`hs-donut-arc is-${key}`} data-dim={pick && pick !== key ? true : undefined} cx="100" cy="100" r="84" pathLength={100} strokeDasharray={`${arc} ${100 - arc}`} strokeDashoffset={-offset} />;
+            offset += share;
+            return circle;
+          })}
+        </g>
+      </svg>
+      <div className="hs-donut-center" aria-hidden="true">
+        <strong>{center[0].toFixed(1)}%</strong>
+        <span>{center[1]}</span>
+      </div>
+    </div>
+  );
+}
+
+function Strip({ lines, pick }: { lines: CommentLines; pick: Pick }) {
+  const n = lines.lines.length;
+  const width = 1120;
+  const step = width / n;
+  const maxChars = 200;
+  const dates = lines.lines.map((line) => line[0]).filter((value): value is string => Boolean(value));
+  const first = dates[0] ? new Date(dates[0]) : null;
+  const last = dates.length ? new Date(dates[dates.length - 1]) : null;
+  const short = (date: Date | null, withYear: boolean) => (date ? new Intl.DateTimeFormat("ko-KR", withYear ? { year: "numeric", month: "numeric", day: "numeric" } : { month: "numeric", day: "numeric" }).format(date) : "");
+  return (
+    <figure className="hs-strip">
+      <svg viewBox={`0 0 ${width} 130`} preserveAspectRatio="none" role="img" aria-label={`댓글 ${formatNumber(n)}개를 달린 순서대로 세운 막대`}>
+        {lines.lines.map(([, length, verdict], index) => {
+          const height = Math.max(2, (Math.min(length, maxChars) / maxChars) * 130);
+          const x = (index + 0.5) * step;
+          return <path key={index} className={`hs-strip-bar is-${verdict}`} data-dim={pick && pick !== verdict ? true : undefined} d={`M${x} 130V${130 - height}`} strokeWidth={Math.max(0.5, step * 0.7)} />;
+        })}
+      </svg>
+      <figcaption>
+        <span>{short(first, true)}</span>
+        <span>달린 순서대로 세운 댓글 {formatNumber(n)}개. 높이는 글자 수</span>
+        <span>{short(last, (first?.getFullYear() ?? 0) !== (last?.getFullYear() ?? 0))}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/* ---------- Comments and their grounds ---------- */
+
+function CommentsSection({ reportId, report, pick, filter, onClear }: { reportId: string; report: Report; pick: Pick; filter: ActiveFilter; onClear: () => void }) {
   const [items, setItems] = useState<ReportComment[]>([]);
   const [page, setPage] = useState<ReportCommentPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [scope, setScope] = useState<Scope>("all");
-  const [shown, setShown] = useState(PAGE_SIZE);
-  const split = report.comment_analysis_summary.group_hate_count !== undefined;
-  const filters: CommentFilters = filter?.kind === "category" ? { category: filter.value } : filter?.kind === "author" ? { authorChannelId: filter.value } : {};
+  const [range, setRange] = useState<[number, number]>([1, 4]);
+  const [atEnd, setAtEnd] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const filters: CommentFilters = filter?.kind === "category" ? { category: filter.value }
+    : filter?.kind === "author" ? { authorChannelId: filter.value }
+    : pick === "group" ? { scope: "group" } : pick === "insult" ? { scope: "individual" } : {};
+  const key = `${pick}|${filter?.kind}|${filter?.value}`;
 
   useEffect(() => {
     let active = true;
     setItems([]);
     setPage(null);
-    setShown(PAGE_SIZE);
-    setLoading(true);
     setError(null);
-    void getHateComments(reportId, 0, filters)
+    setRange([1, 4]);
+    setAtEnd(false);
+    if (listRef.current) listRef.current.scrollTop = 0;
+    if (pick === "none" && !filter) { setLoading(false); return () => { active = false; }; }
+    setLoading(true);
+    void getHateComments(reportId, 0, filters, PAGE)
       .then((next) => { if (active) { setItems(next.items); setPage(next); } })
       .catch((cause) => { if (active) setError(errorMessage(cause)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reportId, filter?.kind, filter?.value]);
+  }, [reportId, key]);
 
-  async function loadMore() {
-    // Reveal what is already loaded first; fetch the next server page only when it runs out.
-    if (shown < visible.length) { setShown((count) => count + PAGE_SIZE); return; }
-    if (page?.next_cursor == null) return;
+  const loadMore = useCallback(async () => {
+    if (loading || page?.next_cursor == null || !page.has_more) return;
     setLoading(true);
-    setError(null);
-    setShown((count) => count + PAGE_SIZE);
     try {
-      const next = await getHateComments(reportId, page.next_cursor, filters);
+      const next = await getHateComments(reportId, page.next_cursor, filters, PAGE);
       setItems((current) => [...current, ...next.items]);
       setPage(next);
     } catch (cause) {
@@ -205,46 +249,110 @@ function CommentsSection({ reportId, report, filter, onClearFilter }: { reportId
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, page, reportId, key]);
+
+  const measure = useCallback(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const box = list.getBoundingClientRect();
+    const seen = [...list.querySelectorAll("article")]
+      .map((article, index) => [index + 1, article.getBoundingClientRect()] as const)
+      .filter(([, rect]) => rect.bottom > box.top + 40 && rect.top < box.bottom - 40);
+    if (seen.length) setRange([seen[0][0], seen[seen.length - 1][0]]);
+    const end = list.scrollTop + list.clientHeight >= list.scrollHeight - 4;
+    setAtEnd(end && !page?.has_more);
+    if (list.scrollTop + list.clientHeight >= list.scrollHeight - list.clientHeight) void loadMore();
+  }, [loadMore, page]);
+
+  useEffect(() => { measure(); }, [items, measure]);
+
+  function next() {
+    const list = listRef.current;
+    if (!list) return;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    list.scrollTo({ top: atEnd ? 0 : list.scrollTop + list.clientHeight, behavior: still ? "auto" : "smooth" });
   }
 
-  const visible = scope === "all" ? items : items.filter((item) => (item.analysis.target_scope ?? "group") === scope);
-  const filterLabel = filter?.kind === "category" ? `유형: ${categoryLabel(filter.value)}` : filter?.kind === "author" ? `작성자: ${filter.label}` : null;
+  const total = page?.total ?? (pick === "group" ? report.comment_analysis_summary.group_hate_count : pick === "insult" ? report.comment_analysis_summary.insult_count : report.comment_analysis_summary.hate_speech_count) ?? 0;
+  const label = filter?.kind === "author" ? `${filter.label}의 댓글만 보는 중`
+    : filter?.kind === "category" ? `${categoryLabel(filter.value)}만 보는 중`
+    : pick ? `${VERDICT_LABELS[pick]}만 보는 중`
+    : `${formatNumber(total)}개, 좋아요 많은 순`;
 
   return (
-    <section className="hs-section" id="comments" aria-labelledby="comments-title">
-      <div className="hs-section-header">
-        <Heading level={2} id="comments-title">{filter?.kind === "author" ? "작성자의 댓글" : split ? "혐오·모욕 댓글" : "혐오 댓글"}</Heading>
-        <Text type="supporting">좋아요 많은 순 · {formatNumber(items.length)} / {formatNumber(page?.total ?? report.comment_analysis_summary.hate_speech_count)}개</Text>
-      </div>
-      <div className="hs-toolbar">
-        {split && (
-          <SegmentedControl label="볼 댓글" value={scope} onChange={(value) => { setScope(value as Scope); setShown(PAGE_SIZE); }} size="lg">
-            <SegmentedControlItem value="all" label="전체" />
-            <SegmentedControlItem value="group" label="집단 혐오" />
-            <SegmentedControlItem value="individual" label="모욕·욕설" />
-          </SegmentedControl>
-        )}
-        {filterLabel && <Button size="sm" variant="ghost" label={`${filterLabel} 필터 해제`} icon={<X size={14} aria-hidden />} onClick={onClearFilter}>{filterLabel}</Button>}
+    <section className="hs-report-section" id="comments" aria-labelledby="comments-title">
+      <div className="hs-report-rule">
+        <h2 id="comments-title">댓글과 근거</h2>
+        <div className="hs-report-filter">
+          <span>{label}</span>
+          {(pick || filter) && <button type="button" className="hs-textlink" onClick={onClear}>모두 보기</button>}
+        </div>
       </div>
       {error && <Banner status="error" title="댓글을 불러오지 못했습니다" description={error} />}
-      <div className="hs-comment-list" aria-live="polite">
-        {visible.slice(0, shown).map((comment) => <HateCommentCard comment={comment} key={comment.comment_snapshot_id} />)}
-        {loading && items.length === 0 && <div className="hs-state"><Spinner label="댓글을 불러오는 중입니다" /></div>}
-        {!loading && !error && visible.length === 0 && (
-          <EmptyState title={filterLabel ? "조건에 맞는 댓글이 없습니다" : "혐오표현으로 판정된 댓글이 없습니다"} icon={<ShieldCheck size={28} aria-hidden />} isCompact />
-        )}
-      </div>
-      {(shown < visible.length || page?.has_more) && <Button label={`댓글 더 보기 (${formatNumber(Math.min(shown, visible.length))} / ${formatNumber(scope === "all" ? page?.total ?? visible.length : visible.length)}개 표시 중)`} isLoading={loading} onClick={() => void loadMore()} />}
+      {pick === "none" && !filter ? (
+        <p className="hs-report-empty">혐오 아님으로 판정한 댓글은 이 목록에 싣지 않습니다.</p>
+      ) : (
+        <>
+          <div ref={listRef} className="hs-entries" tabIndex={0} role="region" aria-label="댓글 목록" aria-busy={loading} onScroll={measure}>
+            {items.map((comment) => <HateCommentCard comment={comment} key={comment.comment_snapshot_id} />)}
+            {loading && items.length === 0 && <div className="hs-state"><Spinner label="댓글을 불러오는 중입니다" /></div>}
+            {!loading && !error && items.length === 0 && <p className="hs-report-empty">{filter ? "조건에 맞는 댓글이 없습니다." : "혐오표현으로 판정된 댓글이 없습니다."}</p>}
+          </div>
+          {items.length > 0 && (
+            <div className="hs-entries-foot">
+              <span>{formatNumber(range[0])}~{formatNumber(range[1])}번째 / {formatNumber(total)}개</span>
+              <button type="button" className="hs-textlink" onClick={next}>{atEnd ? "처음으로" : range[1] - range[0] === 3 ? "다음 4개" : "더 보기"}</button>
+            </div>
+          )}
+        </>
+      )}
     </section>
   );
 }
+
+/* ---------- Types and cited sources ---------- */
+
+function TypesAndSources({ report, lines, onCategory }: { report: Report; lines: CommentLines | null; onCategory: (category: string) => void }) {
+  const categories = Object.entries(report.comment_analysis_summary.category_distribution).filter(([name]) => name !== "unclassified").sort((a, b) => b[1] - a[1]);
+  if (categories.length === 0 && !lines?.citations.length) return null;
+  return (
+    <section className="hs-report-section hs-report-columns">
+      <div>
+        <h2>많이 나온 유형</h2>
+        <ul className="hs-leaders">
+          {categories.map(([name, count]) => (
+            <li key={name}>
+              <button type="button" onClick={() => onCategory(name)} aria-label={`${categoryLabel(name)} 댓글 ${formatNumber(count)}개 보기`}>
+                <span>{categoryLabel(name)}</span><i aria-hidden /><strong>{formatNumber(count)}</strong>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="hs-home-note">한 댓글에 유형이 여럿 붙기도 해 합계가 {formatNumber(report.comment_analysis_summary.hate_speech_count)}보다 큽니다. 유형을 누르면 그 댓글만 봅니다.</p>
+      </div>
+      {lines && lines.citations.length > 0 && (
+        <div>
+          <h2>많이 인용한 기준</h2>
+          <ul className="hs-leaders">
+            {lines.citations.map((item) => (
+              <li key={item.title}><span>{item.title}</span><i aria-hidden /><strong>{formatNumber(item.count)}</strong></li>
+            ))}
+          </ul>
+          <p className="hs-home-note">판정 근거로 인용한 댓글 수입니다. 상위 {lines.citations.length}개만 실었습니다.</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ---------- Transcript ---------- */
 
 function ScriptSection({ reportId, report }: { reportId: string; report: Report }) {
   const [items, setItems] = useState<ReportScriptSegment[]>([]);
   const [page, setPage] = useState<ReportScriptSegmentPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [onlyFlagged, setOnlyFlagged] = useState("all");
 
   useEffect(() => {
     let active = true;
@@ -272,56 +380,63 @@ function ScriptSection({ reportId, report }: { reportId: string; report: Report 
     }
   }
 
+  if (!loading && !error && items.length === 0) return null;
+  const flagged = items.filter((item) => item.analysis.is_hate_speech);
+  const total = Math.max(1, ...items.map((item) => item.end_seconds));
   const summary = report.script_analysis_summary;
-  const visible = onlyFlagged === "flagged" ? items.filter((item) => item.analysis.is_hate_speech) : items;
 
   return (
-    <section className="hs-section" aria-labelledby="script-title">
-      <div className="hs-section-header">
-        <Heading level={2} id="script-title">자막 판정</Heading>
-        <Text type="supporting">영상 시간순, 판정한 {formatNumber(summary.succeeded)}구간 중 혐오표현 {formatNumber(summary.hate_speech_count)}구간</Text>
-      </div>
-      {items.length > 0 && summary.hate_speech_count > 0 && (
-        <div className="hs-toolbar">
-          <SegmentedControl label="볼 자막" value={onlyFlagged} onChange={setOnlyFlagged} size="lg">
-            <SegmentedControlItem value="all" label="전체" />
-            <SegmentedControlItem value="flagged" label="혐오표현만" />
-          </SegmentedControl>
-        </div>
-      )}
+    <section className="hs-report-section" aria-labelledby="script-title">
+      <h2 id="script-title">{flagged.length > 0 ? `영상 속 ${flagged.length === 2 ? "두" : formatNumber(flagged.length)} 장면` : "영상 속 발언"}</h2>
       {error && <Banner status="error" title="자막 판정을 불러오지 못했습니다" description={error} />}
-      {loading && items.length === 0 ? <div className="hs-state"><Spinner label="자막 판정을 불러오는 중입니다" /></div>
-        : !error && items.length === 0 ? <EmptyState title="판정할 공개 자막이 없습니다" description="영상에 공개 자막이 없거나 자막 판정 결과가 없습니다." icon={<FileText size={28} aria-hidden />} isCompact />
-        : (
-          <ol className="hs-script-list">
-            {visible.map((segment) => <ScriptRow segment={segment} key={segment.segment_id} />)}
-          </ol>
-        )}
-      {page?.has_more && <Button label="자막 더 보기" isLoading={loading} onClick={() => void loadMore()} />}
+      {loading && items.length === 0 ? <div className="hs-state"><Spinner label="자막 판정을 불러오는 중입니다" /></div> : (
+        <>
+          <svg className="hs-script-strip" viewBox="0 0 1000 24" preserveAspectRatio="none" role="img" aria-label={`자막 ${formatNumber(items.length)}구간 중 ${formatNumber(flagged.length)}구간이 혐오표현`}>
+            {items.map((item) => {
+              const x = (item.start_seconds / total) * 1000;
+              const w = Math.max(1.5, ((item.end_seconds - item.start_seconds) / total) * 1000 - 1.5);
+              return <rect key={item.segment_id} className={item.analysis.is_hate_speech ? "is-flagged" : undefined} x={x} y={0} width={w} height={24} />;
+            })}
+          </svg>
+          {flagged.length > 0 ? (
+            <ol className="hs-scenes">
+              {flagged.map((item) => (
+                <li key={item.segment_id}>
+                  <strong>{formatPlaybackTime(item.start_seconds)}</strong>
+                  <span>{readableReasoning(item.analysis.reasoning) || item.text}</span>
+                </li>
+              ))}
+            </ol>
+          ) : <p className="hs-report-empty">자막에서 혐오표현으로 판정한 구간이 없습니다.</p>}
+          <p className="hs-home-note">막대 하나가 자막 한 구간이며, 모두 {formatNumber(summary.succeeded || items.length)}구간입니다.</p>
+          <details className="hs-more">
+            <summary>자막 전체 보기</summary>
+            <ol className="hs-script-list">
+              {items.map((segment) => <ScriptRow segment={segment} key={segment.segment_id} />)}
+            </ol>
+            {page?.has_more && <button type="button" className="hs-textlink" onClick={() => void loadMore()} disabled={loading}>자막 더 보기</button>}
+          </details>
+        </>
+      )}
     </section>
   );
 }
 
 function ScriptRow({ segment }: { segment: ReportScriptSegment }) {
-  const failed = segment.analysis.status === "failed";
   const flagged = segment.analysis.is_hate_speech === true;
-  const categories = segment.analysis.categories ?? [];
   return (
     <li className="hs-script-row" data-flagged={flagged || undefined}>
-      <Text type="supporting" hasTabularNumbers>{formatPlaybackTime(segment.start_seconds)}~{formatPlaybackTime(segment.end_seconds)}</Text>
-      <div className="hs-stack hs-stack--tight">
-        <Text as="p">{segment.text}</Text>
-        {flagged && (
-          <Text type="supporting">
-            <span className="hs-swatch is-hate" aria-hidden /> {categories.map(categoryLabel).join(", ") || "혐오표현"}
-            {segment.analysis.reasoning ? `: ${segment.analysis.reasoning}` : ""}
-          </Text>
-        )}
-        {failed && <Text type="supporting">판정 실패</Text>}
+      <span className="hs-home-note">{formatPlaybackTime(segment.start_seconds)}–{formatPlaybackTime(segment.end_seconds)}</span>
+      <div>
+        <p>{segment.text}</p>
+        {flagged && <p className="hs-home-note">{(segment.analysis.categories ?? []).map(categoryLabel).join(", ") || "혐오표현"}{segment.analysis.reasoning ? ` — ${readableReasoning(segment.analysis.reasoning)}` : ""}</p>}
+        {segment.analysis.status === "failed" && <p className="hs-home-note">판정 실패</p>}
       </div>
     </li>
   );
 }
+
+/* ---------- Replies ---------- */
 
 function NetworkSection({ reportId, onShowAuthor }: { reportId: string; onShowAuthor: (authorKey: string, label: string) => void }) {
   const [network, setNetwork] = useState<CommentNetwork | null>(null);
@@ -336,11 +451,8 @@ function NetworkSection({ reportId, onShowAuthor }: { reportId: string; onShowAu
   }, [reportId]);
 
   return (
-    <section className="hs-section" aria-labelledby="network-title">
-      <div className="hs-section-header">
-        <Heading level={2} id="network-title">답글 관계</Heading>
-        <Text type="supporting">누가 누구에게 답글을 달았는지 보여줍니다.</Text>
-      </div>
+    <section className="hs-report-section" aria-labelledby="network-title">
+      <h2 id="network-title">답글이 몰린 곳</h2>
       {error ? <Banner status="error" title="답글 관계를 표시할 수 없습니다" description={error} />
         : !network ? <div className="hs-state"><Spinner label="답글 관계를 불러오는 중입니다" /></div>
         : (

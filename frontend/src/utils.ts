@@ -18,6 +18,28 @@ const CATEGORY_LABELS: Record<string, string> = {
   unclassified: "혐오 아님",
 };
 
+// Model reasoning quotes its own output fields; readers should see words, not codes.
+const REASONING_TERMS: [RegExp, string][] = [
+  [/\btarget_scope\s*(?:는|은|=|:)?\s*group\b/g, "대상 범위는 집단"],
+  [/\btarget_scope\s*(?:는|은|=|:)?\s*individual\b/g, "대상 범위는 개인"],
+  [/\btarget_scope\b/g, "대상 범위"],
+  [/\bis_hate_speech\s*=\s*true\b/g, "혐오 판정"],
+  [/\bis_hate_speech\s*=\s*false\b/g, "혐오 아님 판정"],
+  [/\bindividual\b/g, "개인 대상"],
+  [/\bgroup\b/g, "집단 대상"],
+  [/\bcategor(?:y|ies)\b/g, "유형"],
+  [/카테고리/g, "유형"],
+];
+
+/** Model reasoning with category codes and output field names read as Korean words. */
+export function readableReasoning(text: string | null | undefined): string {
+  if (!text) return "";
+  let result = text;
+  for (const [code, label] of Object.entries(CATEGORY_LABELS)) result = result.replace(new RegExp(`\\b${code}\\b`, "g"), `'${label}'`);
+  for (const [pattern, words] of REASONING_TERMS) result = result.replace(pattern, words);
+  return result;
+}
+
 export function categoryLabel(category: string): string {
   return CATEGORY_LABELS[category] ?? `알 수 없는 분류 (${category})`;
 }
