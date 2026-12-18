@@ -387,7 +387,12 @@ async def test_comment_lines_and_scope_filter(tmp_path) -> None:
         report_id = report.id
         reply = session.scalar(select(CommentSnapshot).where(CommentSnapshot.youtube_comment_id == "reply"))
         result = session.scalar(select(CommentAnalysisResult).where(CommentAnalysisResult.comment_snapshot_id == reply.id))
-        result.definition_docs_used = [{"doc_id": statute}, {"doc_id": statute}, {"doc_id": "taxonomy:hate_threshold:0"}]
+        result.definition_docs_used = [
+            {"doc_id": statute},
+            {"doc_id": statute},
+            {"doc_id": "taxonomy:hate_threshold:0"},
+            {"doc_id": "category:gender:0", "source_id": "internal_taxonomy"},  # how production records them
+        ]
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         body = (await client.get(f"/api/reports/{report_id}/comment-lines")).json()

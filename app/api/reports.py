@@ -141,7 +141,13 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
             lines.append([(published_at or collected_at).isoformat() if (published_at or collected_at) else None, len(text or ""), verdict])
             if verdict in {"group", "insult"}:
                 # Count each source once per comment, by its short name.
-                for name in {c["short_title"] for c in describe_citations(result.definition_docs_used) if c.get("source_id") and c.get("short_title")}:
+                # Standards only: taxonomy cards are recorded with a source id too, but they are the
+                # classifier's own rules, not outside sources.
+                for name in {
+                    c["short_title"]
+                    for c in describe_citations(result.definition_docs_used)
+                    if c.get("short_title") and c.get("source_type") not in (None, "internal_taxonomy")
+                }:
                     cited[name] = cited.get(name, 0) + 1
         top = sorted(cited.items(), key=lambda item: (-item[1], item[0]))[:6]
         return {"lines": lines, "citations": [{"title": title, "count": count} for title, count in top]}
