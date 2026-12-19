@@ -106,6 +106,10 @@ export interface Report {
   links: Record<string, string>;
   /** Public samples show authors under stable pseudonyms (app/reporting/pseudonym.py). */
   is_public_sample?: boolean;
+  /** Link sharing: anyone with the URL can read it, authors pseudonymized for everyone but the owner. */
+  is_shared?: boolean;
+  /** The reader owns the report (may download it and change sharing). */
+  can_manage?: boolean;
 }
 
 /** The report's overview, written once by Claude in the "social media PhD" persona. */

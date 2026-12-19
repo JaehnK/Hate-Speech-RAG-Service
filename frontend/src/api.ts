@@ -131,6 +131,13 @@ export function getScriptSegments(reportId: string, cursor = 0): Promise<ReportS
   return request(`/api/reports/${encodeURIComponent(reportId)}/script-segments?${query}`);
 }
 
+export function setReportSharing(reportId: string, isShared: boolean): Promise<{ report_id: string; is_shared: boolean }> {
+  return request(`/api/reports/${encodeURIComponent(reportId)}/sharing`, {
+    method: "PUT",
+    body: JSON.stringify({ is_shared: isShared }),
+  });
+}
+
 export function createExport(reportId: string, format: "html" | "xlsx"): Promise<ExportStatus> {
   return request(`/api/reports/${encodeURIComponent(reportId)}/exports`, {
     method: "POST",

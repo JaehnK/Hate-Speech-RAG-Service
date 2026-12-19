@@ -37,9 +37,12 @@ RAG_CONTEXT_LABELS = {
 }
 
 
-def _public_view(pseudonymizer: Pseudonymizer | None, report: ReportSnapshot, session: Session):
-    """(payload, comment id, node key, node label, text) mappers: pseudonymized for public samples."""
-    if pseudonymizer is None or not report.is_public_sample:
+def _public_view(pseudonymizer: Pseudonymizer | None, report: ReportSnapshot, session: Session, masked: bool | None = None):
+    """(payload, comment id, node key, node label, text) mappers: pseudonymized for public samples
+    and for anyone other than the owner reading a shared report (masked=True)."""
+    if masked is None:
+        masked = report.is_public_sample
+    if pseudonymizer is None or not masked:
         return report.payload, (lambda comment_id: comment_id), (lambda key: key), (lambda node: node.label), (lambda text: text)
     scrub = pseudonymizer.mentions(
         session.execute(
@@ -72,8 +75,8 @@ class HtmlReportRenderer:
         self.environment.filters["number"] = lambda value: f"{value or 0:,}"
         self.environment.filters["scope_label"] = lambda result: SCOPE_LABELS[target_scope(result)]
 
-    def render(self, session: Session, report: ReportSnapshot) -> str:
-        payload, comment_ref, _node_key, author_label, scrub = _public_view(self.pseudonymizer, report, session)
+    def render(self, session: Session, report: ReportSnapshot, masked: bool | None = None) -> str:
+        payload, comment_ref, _node_key, author_label, scrub = _public_view(self.pseudonymizer, report, session, masked)
         summary = payload.get("comment_analysis_summary") or {}
         collection = payload.get("collection_summary") or {}
         total = summary.get("total") or 0

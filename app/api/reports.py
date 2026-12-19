@@ -39,6 +39,10 @@ from app.reporting.renderers import HtmlReportRenderer
 OVERVIEW_RETRY_AFTER = timedelta(hours=6)
 
 
+class SharingRequest(BaseModel):
+    is_shared: bool
+
+
 class ExportRequest(BaseModel):
     format: str
 
@@ -62,9 +66,22 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
         page = rows[cursor : cursor + limit]
         return _page([_report_list_payload(report) for report in page], cursor, limit, len(rows))
 
+    @router.put("/{report_id}/sharing")
+    def set_sharing(report_id: UUID, body: SharingRequest, request: Request, response: Response, session: SessionDependency) -> dict[str, Any]:
+        """Owner only: turn link sharing on or off."""
+        if settings.auth_configured:
+            require_csrf(request, settings)
+            user = resolver.required(request, response, session)
+        report = _report(session, report_id)
+        if settings.auth_configured and report.owner_user_id != user.id:
+            raise DomainError("REPORT_FORBIDDEN", "이 보고서의 공유 설정을 바꿀 권한이 없습니다.", status_code=403)
+        report.is_shared = body.is_shared
+        session.flush()
+        return {"report_id": str(report.id), "is_shared": report.is_shared}
+
     @router.get("/{report_id}")
     def get_report(report_id: UUID, request: Request, response: Response, session: SessionDependency) -> dict[str, Any]:
-        report = _authorized_report(session, report_id, request, response, settings, resolver)
+        report, masked = _report_access(session, report_id, request, response, settings, resolver)
         return {
             "report_id": str(report.id),
             "analysis_run_id": str(report.analysis_run_id),
@@ -72,7 +89,9 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
             "title": report.title,
             "created_at": report.created_at,
             "is_public_sample": report.is_public_sample,
-            **_without_overview(pseudonymizer.report_payload(report.payload, _mentions(session, report, pseudonymizer)) if report.is_public_sample else report.payload),
+            "is_shared": report.is_shared,
+            "can_manage": _is_owner(session, report, request, response, settings, resolver),
+            **_without_overview(pseudonymizer.report_payload(report.payload, _mentions(session, report, pseudonymizer)) if masked else report.payload),
             "links": {
                 "comments": f"/api/reports/{report.id}/comments",
                 "script_segments": f"/api/reports/{report.id}/script-segments",
@@ -126,7 +145,7 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
         scope: Literal["group", "individual"] | None = None,
         sort: Literal["collected_at", "like_count"] = "collected_at",
     ) -> dict[str, Any]:
-        report = _authorized_report(session, report_id, request, response, settings, resolver)
+        report, masked = _report_access(session, report_id, request, response, settings, resolver)
         statement = (
             select(CommentSnapshot, CommentAnalysisResult)
             .join(CommentAnalysisResult, CommentAnalysisResult.comment_snapshot_id == CommentSnapshot.id)
@@ -143,7 +162,7 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
         rows = session.execute(statement).all()
         # Public samples hide who wrote what: authors and comment IDs go out as pseudonyms (the
         # author filter takes the pseudonym too), so a hate label never points at a real account.
-        anonymous = pseudonymizer if report.is_public_sample else None
+        anonymous = pseudonymizer if masked else None
 
         def author_of(comment: CommentSnapshot) -> str | None:
             return anonymous.author(comment.author_channel_id, comment.id) if anonymous else comment.author_channel_id
@@ -222,13 +241,13 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
 
     @router.get("/{report_id}/network")
     def get_network(report_id: UUID, request: Request, response: Response, session: SessionDependency) -> dict[str, Any]:
-        report = _authorized_report(session, report_id, request, response, settings, resolver)
+        report, masked = _report_access(session, report_id, request, response, settings, resolver)
         network = session.scalar(select(CommentNetwork).where(CommentNetwork.analysis_run_id == report.analysis_run_id))
         if network is None:
             raise DomainError("NETWORK_NOT_FOUND", "댓글 네트워크가 없습니다.", status_code=404)
         nodes = list(session.scalars(select(CommentNetworkNode).where(CommentNetworkNode.network_id == network.id)))
         edges = list(session.scalars(select(CommentNetworkEdge).where(CommentNetworkEdge.network_id == network.id)))
-        key = pseudonymizer.node_key if report.is_public_sample else (lambda value: value)
+        key = pseudonymizer.node_key if masked else (lambda value: value)
         return {
             "network_id": str(network.id),
             "status": network.status,
@@ -239,7 +258,7 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
                 {
                     "node_key": key(node.node_key),
                     "node_type": node.node_type,
-                    "label": Pseudonymizer.label(key(node.node_key)) if report.is_public_sample else node.label,
+                    "label": Pseudonymizer.label(key(node.node_key)) if masked else node.label,
                     "comment_count": node.comment_count,
                     "hate_speech_count": node.hate_speech_count,
                     "hate_speech_ratio": float(node.hate_speech_ratio),
@@ -290,7 +309,8 @@ def build_report_pages_router(get_session: Callable[[], Iterator[Session]], sett
 
     @router.get("/reports/{report_id}", response_class=HTMLResponse)
     def report_page(report_id: UUID, request: Request, response: Response, session: SessionDependency) -> str:
-        return renderer.render(session, _authorized_report(session, report_id, request, response, settings, resolver))
+        report, masked = _report_access(session, report_id, request, response, settings, resolver)
+        return renderer.render(session, report, masked)
 
     return router
 
@@ -310,13 +330,41 @@ def _authorized_report(
     settings: Settings,
     resolver: AuthResolver,
 ) -> ReportSnapshot:
+    return _report_access(session, report_id, request, response, settings, resolver)[0]
+
+
+def _report_access(
+    session: Session,
+    report_id: UUID,
+    request: Request,
+    response: Response,
+    settings: Settings,
+    resolver: AuthResolver,
+) -> tuple[ReportSnapshot, bool]:
+    """The report and whether its authors must be pseudonymized for this reader.
+
+    Public samples are open to all and always masked. A shared report is open to anyone with
+    the link; only its owner sees real authors. Anything else is for the owner alone.
+    """
     report = _report(session, report_id)
-    if not settings.auth_configured or report.is_public_sample:
-        return report
+    if report.is_public_sample:
+        return report, True
+    if not settings.auth_configured:
+        return report, False
+    if report.is_shared:
+        user = resolver.optional(request, response, session)
+        return report, user is None or report.owner_user_id != user.id
     user = resolver.required(request, response, session)
     if report.owner_user_id != user.id:
         raise DomainError("REPORT_FORBIDDEN", "이 보고서를 조회할 권한이 없습니다.", status_code=403)
-    return report
+    return report, False
+
+
+def _is_owner(session: Session, report: ReportSnapshot, request: Request, response: Response, settings: Settings, resolver: AuthResolver) -> bool:
+    if not settings.auth_configured:
+        return True
+    user = resolver.optional(request, response, session)
+    return user is not None and report.owner_user_id == user.id
 
 
 def _without_overview(payload: dict[str, Any]) -> dict[str, Any]:
