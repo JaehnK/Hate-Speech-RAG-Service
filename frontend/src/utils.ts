@@ -53,6 +53,12 @@ export function formatDate(value: string | null | undefined): string {
   return new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
+/** "2026년 7월 16일" */
+export function formatDay(value: string | null | undefined): string {
+  if (!value) return "-";
+  return new Intl.DateTimeFormat("ko-KR", { dateStyle: "long" }).format(new Date(value));
+}
+
 export function formatPlaybackTime(value: number): string {
   const seconds = Math.max(0, Math.floor(value));
   const hours = Math.floor(seconds / 3600);
