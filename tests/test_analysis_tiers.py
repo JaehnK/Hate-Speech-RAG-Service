@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import httpx
 import pytest
 
@@ -5,6 +7,7 @@ from app.analysis.analysis_tiers import DEFAULT_TIER, TIERS, available_tiers, de
 from app.core.config import Settings
 from app.core.errors import DomainError
 from app.db.base import Base
+from app.db.models import AnalysisJob
 from app.main import create_app
 from app.worker_main import _analysis_run_values
 
@@ -61,6 +64,7 @@ async def test_job_api_lists_tiers_and_stores_selection(tmp_path) -> None:
             "/api/analysis-jobs", json={"input_value": "abcdefghijk", "analysis_tier": "economy"}
         )
         status = await client.get(created.json()["status_url"])
+        quiet = await client.post("/api/analysis-jobs", json={"input_value": "abcdefghijk", "overview": False})
 
     assert tiers.status_code == 200
     assert tiers.json()["default"] == DEFAULT_TIER
@@ -69,6 +73,9 @@ async def test_job_api_lists_tiers_and_stores_selection(tmp_path) -> None:
     assert status.json()["analysis_tier"] == "standard"
     assert unavailable.status_code == 422
     assert unavailable.json()["error"]["code"] == "ANALYSIS_TIER_UNAVAILABLE"
+    with app.state.session_factory() as session:
+        assert session.get(AnalysisJob, UUID(created.json()["job_id"])).request_options["overview"] is True
+        assert session.get(AnalysisJob, UUID(quiet.json()["job_id"])).request_options["overview"] is False
 
 
 @pytest.mark.asyncio

@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 import app.api.reports as reports_api
-from app.db.models import CommentSnapshot, ReportSnapshot
+from app.db.models import AnalysisJob, AnalysisRun, CommentSnapshot, ReportSnapshot
 from app.reporting.overview import PROMPT_VERSION, Overview, OverviewRejected, allowed_numbers, problems, write_overview
 from tests.test_reporting_operations import _app, _seed_report
 
@@ -128,6 +128,20 @@ async def test_overview_is_unavailable_without_a_key(tmp_path, monkeypatch) -> N
     with app.state.session_factory.begin() as session:
         report_id = _seed_report(session).id
     monkeypatch.setattr(reports_api, "write_overview", lambda *args: pytest.fail("no key, no call"))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        body = (await client.get(f"/api/reports/{report_id}/overview")).json()
+    assert body == {"status": "unavailable"}
+
+
+@pytest.mark.asyncio
+async def test_overview_stays_off_when_the_job_switched_it_off(tmp_path, monkeypatch) -> None:
+    app = _app(tmp_path)
+    with app.state.session_factory.begin() as session:
+        report = _seed_report(session)
+        report_id = report.id
+        job = session.get(AnalysisJob, session.get(AnalysisRun, report.analysis_run_id).job_id)
+        job.request_options = {**(job.request_options or {}), "overview": False}
+    monkeypatch.setattr(reports_api, "write_overview", lambda *args: pytest.fail("switched off, no call"))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         body = (await client.get(f"/api/reports/{report_id}/overview")).json()
     assert body == {"status": "unavailable"}

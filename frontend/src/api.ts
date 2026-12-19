@@ -69,8 +69,8 @@ export function getMethodology(): Promise<Methodology> {
   return request("/api/methodology");
 }
 
-export function createJob(inputValue: string, analysisTier?: string): Promise<CreatedJob> {
-  const body = analysisTier ? { input_value: inputValue, analysis_tier: analysisTier } : { input_value: inputValue };
+export function createJob(inputValue: string, analysisTier?: string, overview = true): Promise<CreatedJob> {
+  const body = { input_value: inputValue, overview, ...(analysisTier ? { analysis_tier: analysisTier } : {}) };
   return request("/api/analysis-jobs", {
     method: "POST",
     body: JSON.stringify(body),

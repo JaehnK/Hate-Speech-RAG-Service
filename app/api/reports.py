@@ -17,6 +17,8 @@ from app.auth.services import decrypt_api_keys_for_job
 from app.core.config import Settings
 from app.core.errors import DomainError
 from app.db.models import (
+    AnalysisJob,
+    AnalysisRun,
     CommentAnalysisResult,
     CommentNetwork,
     CommentNetworkEdge,
@@ -90,7 +92,7 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
         stored = _current_overview(report)
         if stored is not None:
             return _overview_response(stored)
-        api_key = _overview_key(session, report, settings)
+        api_key = _overview_key(session, report, settings) if _overview_wanted(session, report) else None
         if not api_key:
             return {"status": "unavailable"}
         locked = session.get(ReportSnapshot, report.id, with_for_update=True, populate_existing=True)
@@ -339,6 +341,13 @@ def _overview_response(entry: dict[str, Any]) -> dict[str, Any]:
     if entry.get("status") != "ready":
         return {"status": "unavailable"}
     return {key: entry[key] for key in ("status", "headline", "findings", "caveat", "model", "created_at") if key in entry}
+
+
+def _overview_wanted(session: Session, report: ReportSnapshot) -> bool:
+    """False only when the job was started with the overview switched off (older jobs had no switch)."""
+    run = session.get(AnalysisRun, report.analysis_run_id)
+    job = session.get(AnalysisJob, run.job_id) if run else None
+    return job is None or (job.request_options or {}).get("overview", True) is not False
 
 
 def _overview_key(session: Session, report: ReportSnapshot, settings: Settings) -> str | None:

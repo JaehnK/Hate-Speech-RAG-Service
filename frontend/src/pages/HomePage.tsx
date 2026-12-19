@@ -1,6 +1,6 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { createJob, getAnalysisTiers, getMethodology, getPublicReports } from "../api";
@@ -61,6 +61,7 @@ function AnalysisForm() {
   const [error, setError] = useState<string | null>(null);
   const [tiers, setTiers] = useState<AnalysisTier[]>([]);
   const [tier, setTier] = useState<string | undefined>(undefined);
+  const [overview, setOverview] = useState(true);
   const [resumeAfterLogin, setResumeAfterLogin] = useState(false);
   const needsKey = Boolean(session && !session.api_keys_registered.anthropic);
 
@@ -74,7 +75,7 @@ function AnalysisForm() {
     setSubmitting(true);
     setError(null);
     try {
-      const job = await createJob(input.trim(), tier);
+      const job = await createJob(input.trim(), tier, overview);
       navigate(`/jobs/${job.job_id}`);
     } catch (cause) {
       setError(errorMessage(cause));
@@ -136,7 +137,9 @@ function AnalysisForm() {
       </div>
       {error && <p id="video-url-error" className="hs-analyze-error" role="alert">{error}</p>}
       {session === null && <p className="hs-home-note">Google 로그인이 필요합니다. 로그인하면 입력한 주소로 바로 분석을 시작합니다.</p>}
-      {tiers.length > 0 && <TierPicker tiers={tiers} value={tier} onChange={setTier} disabled={submitting} />}
+      {tiers.length > 0 && (
+        <TierPicker tiers={tiers} value={tier} onChange={setTier} overview={overview} onOverviewChange={setOverview} disabled={submitting} />
+      )}
     </form>
   );
 }
@@ -152,31 +155,52 @@ function jevPair(tiers: AnalysisTier[]): { on: AnalysisTier; off: AnalysisTier }
 const cost = (tier: AnalysisTier | undefined) => (tier?.usd_per_1000_comments == null ? null : `$${tier.usd_per_1000_comments.toFixed(2)}`);
 const COST_NOTE = "비용은 등록한 Anthropic 키로 청구되는 추정치이며, 댓글 길이에 따라 달라집니다.";
 
-/** The cost line opens to the tier choice: one Jev switch for a prefilter pair, radios otherwise. */
-export function TierPicker({ tiers, value, onChange, disabled }: { tiers: AnalysisTier[]; value?: string; onChange: (key: string) => void; disabled: boolean }) {
+/** The options stay in view: one Jev switch for a prefilter pair (radios otherwise), the overview switch, then the cost. */
+export function TierPicker({ tiers, value, onChange, overview, onOverviewChange, disabled }: {
+  tiers: AnalysisTier[];
+  value?: string;
+  onChange: (key: string) => void;
+  overview?: boolean;
+  onOverviewChange?: (on: boolean) => void;
+  disabled: boolean;
+}) {
   const selected = tiers.find((tier) => tier.key === value) ?? tiers[0];
   const pair = jevPair(tiers);
-  const summary = cost(selected) ? `댓글 1,000개에 약 ${cost(selected)}` : "분석 방식과 비용";
   return (
-    <details className="hs-analyze-cost">
-      <summary>{summary}</summary>
-      <fieldset disabled={disabled}>
-        <legend className="hs-visually-hidden">분석 방식</legend>
-        {pair ? <JevChoice pair={pair} value={value} onChange={onChange} /> : (
-          tiers.map((tier) => (
-            <label key={tier.key} className="hs-analyze-option">
-              <input type="radio" name="analysis-tier" value={tier.key} checked={tier.key === value} onChange={() => onChange(tier.key)} />
-              <span>
-                <strong>{tier.label}</strong> · {tier.model_label}
-                {cost(tier) && <> · 댓글 1,000개당 약 {cost(tier)}</>}
-                {tier.benchmark_accuracy !== null && <> · 정확도 {Math.round(tier.benchmark_accuracy * 100)}%</>}
-              </span>
-            </label>
-          ))
-        )}
-        <p className="hs-home-note">로그인이 필요하고, {COST_NOTE}</p>
-      </fieldset>
-    </details>
+    <fieldset className="hs-analyze-cost" disabled={disabled}>
+      <legend className="hs-visually-hidden">분석 방식</legend>
+      {pair ? <JevChoice pair={pair} value={value} onChange={onChange} /> : (
+        tiers.map((tier) => (
+          <label key={tier.key} className="hs-analyze-option">
+            <input type="radio" name="analysis-tier" value={tier.key} checked={tier.key === value} onChange={() => onChange(tier.key)} />
+            <span>
+              <strong>{tier.label}</strong> · {tier.model_label}
+              {cost(tier) && <> · 댓글 1,000개당 약 {cost(tier)}</>}
+              {tier.benchmark_accuracy !== null && <> · 정확도 {Math.round(tier.benchmark_accuracy * 100)}%</>}
+            </span>
+          </label>
+        ))
+      )}
+      {onOverviewChange && (
+        <Switch checked={overview ?? true} onChange={onOverviewChange}>
+          AI 총평 쓰기. 분석이 끝나면 소셜미디어 박사가 보고서를 읽고 총평을 씁니다. 판정 비용과 별도로 보고서마다 한 번 청구됩니다.
+        </Switch>
+      )}
+      <p className="hs-home-note">
+        {cost(selected) && <><strong className="hs-analyze-price">댓글 1,000개에 약 {cost(selected)}</strong>. </>}
+        {COST_NOTE}
+      </p>
+    </fieldset>
+  );
+}
+
+function Switch({ checked, onChange, children }: { checked: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+  return (
+    <label className="hs-analyze-option hs-switch">
+      <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span className="hs-switch-track" aria-hidden="true" />
+      <span>{children}</span>
+    </label>
   );
 }
 
@@ -187,11 +211,9 @@ function JevChoice({ pair, value, onChange }: { pair: { on: AnalysisTier; off: A
   const same = pair.on.benchmark_accuracy !== null && pair.on.benchmark_accuracy === pair.off.benchmark_accuracy;
   const facts = [saving > 0 ? `약 ${saving}% 싸지고` : null, same ? `정확도는 ${Math.round((pair.on.benchmark_accuracy ?? 0) * 100)}%로 같습니다` : null].filter(Boolean).join(" ");
   return (
-    <label className="hs-analyze-option hs-switch">
-      <input type="checkbox" role="switch" checked={value === pair.on.key} onChange={(event) => onChange(event.target.checked ? pair.on.key : pair.off.key)} />
-      <span className="hs-switch-track" aria-hidden="true" />
-      <span>가벼운 모델(Jev)로 먼저 거르기.{facts ? ` ${facts}.` : ""}</span>
-    </label>
+    <Switch checked={value === pair.on.key} onChange={(on) => onChange(on ? pair.on.key : pair.off.key)}>
+      가벼운 모델(Jev)로 먼저 거르기.{facts ? ` ${facts}.` : ""}
+    </Switch>
   );
 }
 
