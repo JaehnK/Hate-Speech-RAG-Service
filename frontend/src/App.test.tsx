@@ -104,7 +104,7 @@ describe("analysis tier picker", () => {
     expect(on).toMatch(/type="checkbox" role="switch"[^>]*checked[^>]*\/><span class="hs-switch-track" aria-hidden="true"><\/span><span>AI 총평 쓰기/);
     expect(off).toContain('role="switch"');
     expect(off).not.toContain('type="radio"');
-    expect(off).toContain("가벼운 모델(Jev)로 먼저 거르기. 약 14% 싸지고 정확도는 77%로 같습니다.");
+    expect(off).toContain('가벼운 모델(Jev)로 먼저 거르기<span class="hs-switch-hint"> · 14% 저렴, 정확도 같음</span>');
     expect(on).toMatch(/type="checkbox"[^>]*checked/);
   });
 

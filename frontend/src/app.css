@@ -422,6 +422,7 @@ body {
 .hs-analyze-option input { flex: none; width: 20px; height: 20px; margin: 4px 0 0; accent-color: var(--color-text-primary); }
 .hs-switch { position: relative; align-items: flex-start; }
 .hs-switch .hs-switch-track { margin-top: 2px; }
+.hs-switch-hint { color: var(--color-text-secondary); }
 .hs-switch input { position: absolute; inset: 0 auto auto 0; width: 44px; height: 24px; margin: 0; opacity: 0; cursor: pointer; }
 .hs-switch-track { position: relative; flex: none; width: 44px; height: 24px; border-radius: 12px; background: color-mix(in srgb, var(--color-text-secondary) 70%, var(--color-background-body)); box-shadow: var(--hs-shadow-well-thin); transition: background 120ms linear; }
 .hs-switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--color-background-body); box-shadow: 0 1px 2px rgb(0 0 0 / 0.3); transition: transform 120ms ease-out; }
