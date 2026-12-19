@@ -1,13 +1,15 @@
+from types import SimpleNamespace
+
 import httpx
 import pytest
 
-from app.analysis.executor import _classify
+from app.analysis.executor import RagRuntime
 from app.analysis.jev_client import JEV_ENDPOINT, JevClient, JevError, JevScore
-from app.analysis.jev_gate import JEV_FILTERED_STATUS, JevGatedClassifier
+from app.analysis.jev_gate import JEV_FILTERED_STATUS, JevPrefilter
 from app.analysis.models import AnalysisItem
 from app.analysis.retry import RetryPolicy
 from app.core.config import Settings
-from app.worker_main import _build_jev_client, _maybe_gate
+from app.worker_main import _build_jev_client, _build_prefilter
 from experiments.simulate_jev_cascade import cascade_rows, choose_threshold, paired_differences
 
 
@@ -130,23 +132,24 @@ class FakeRag:
     invalid_provider = "anthropic"
 
     def __init__(self):
-        self.calls, self.closed = 0, False
+        self.calls, self.closed = [], False
 
-    def classify_text(self, _text, _source_type, _video_title=None):
-        self.calls += 1
-        return "rag-result"
+    def classify_text(self, text, _source_type, _video_title=None):
+        self.calls.append(text)
+        return SimpleNamespace(
+            payload={"is_hate_speech": True, "categories": ["insult"], "reasoning": "rag"},
+            rag_context_status="complete",
+            prompt_version="test",
+            model="fake",
+        )
 
     def close(self):
         self.closed = True
 
 
-def test_gate_skips_rag_below_threshold_and_marks_result() -> None:
-    rag = FakeRag()
-    gate = JevGatedClassifier(rag, FakeJev(p_hate=0.03), threshold=0.07)
+def test_prefilter_clears_below_threshold_and_marks_result() -> None:
+    result = JevPrefilter(FakeJev(p_hate=0.03), threshold=0.07).screen("영상 잘 봤어요")
 
-    result = gate.classify_text("영상 잘 봤어요", "comment")
-
-    assert rag.calls == 0
     assert result.payload["is_hate_speech"] is False
     assert result.payload["jev_p_hate"] == 0.03
     assert result.rag_context_status == JEV_FILTERED_STATUS
@@ -154,40 +157,38 @@ def test_gate_skips_rag_below_threshold_and_marks_result() -> None:
     assert result.usage == {}
 
 
-def test_gate_sends_threshold_and_above_to_rag() -> None:
-    rag = FakeRag()
-    gate = JevGatedClassifier(rag, FakeJev(p_hate=0.07), threshold=0.07)
-
-    assert gate.classify_text("text", "comment") == "rag-result"
-    assert rag.calls == 1
+def test_prefilter_leaves_threshold_and_above_and_failures_to_rag() -> None:
+    assert JevPrefilter(FakeJev(p_hate=0.07), threshold=0.07).screen("text") is None
+    assert JevPrefilter(FakeJev(error=JevError("down", status_code=503))).screen("text") is None
 
 
-def test_gate_falls_back_to_rag_when_jev_fails() -> None:
-    rag = FakeRag()
-    gate = JevGatedClassifier(rag, FakeJev(error=JevError("down", status_code=503)))
+class ScoredJev(FakeJev):
+    """p_hate read from the text, so each item decides its own path."""
 
-    assert gate.classify_text("text", "comment") == "rag-result"
+    def score(self, text):
+        self.calls += 1
+        return JevScore(p_hate=float(text.split(":")[0]), model="jev-1.14.0", input_tokens=1, output_tokens=1)
 
 
-def test_gate_forwards_worker_attributes_and_closes_both() -> None:
-    rag, jev = FakeRag(), FakeJev(p_hate=0.5)
-    gate = JevGatedClassifier(rag, jev)
+@pytest.mark.parametrize("mode", ["sequential", "parallel"])
+def test_runtime_screens_everything_first_and_sends_only_the_rest_to_rag(mode) -> None:
+    rag, jev = FakeRag(), ScoredJev()
+    runtime = RagRuntime([rag], mode=mode, item_concurrency=1, prefilter=JevPrefilter(jev), prefilter_concurrency=8)
+    texts = [f"{0.01 if index % 3 else 0.9}:{index}" for index in range(30)]
+    items = [AnalysisItem(source_id=str(index), text=text, source_type="comment") for index, text in enumerate(texts)]
+    outcomes = []
 
-    assert gate.invalid_provider == "anthropic"
-    gate.close()
+    runtime.run(items, outcomes.append, lambda: None)
+
+    assert jev.calls == 30
+    assert rag.calls == [text for text in texts if text.startswith("0.9")]  # original order kept
+    assert len(outcomes) == 30
+    filtered = [o for o in outcomes if o.result_values["rag_context_status"] == JEV_FILTERED_STATUS]
+    assert len(filtered) == 20
+    assert all(o.status == "succeeded" and o.result_values["is_hate_speech"] is False for o in filtered)
+    assert all("Jev" in o.result_values["reasoning"] for o in filtered)
+    runtime.close()
     assert rag.closed and jev.closed
-
-
-def test_filtered_result_flows_through_executor() -> None:
-    gate = JevGatedClassifier(FakeRag(), FakeJev(p_hate=0.01))
-    item = AnalysisItem(source_id="c1", text="좋은 영상", source_type="comment")
-
-    outcome = _classify(gate, item)
-
-    assert outcome.status == "succeeded"
-    assert outcome.result_values["rag_context_status"] == JEV_FILTERED_STATUS
-    assert outcome.result_values["is_hate_speech"] is False
-    assert "Jev" in outcome.result_values["reasoning"]
 
 
 def test_settings_require_key_when_prefilter_enabled() -> None:
@@ -196,14 +197,15 @@ def test_settings_require_key_when_prefilter_enabled() -> None:
     assert Settings(_env_file=None).jev_prefilter_enabled is False
 
 
-def test_worker_wraps_classifier_only_when_enabled() -> None:
+def test_worker_builds_a_prefilter_only_when_enabled() -> None:
     off = Settings(_env_file=None)
     assert _build_jev_client(off) is None
-    assert _maybe_gate(None, off, "classifier") == "classifier"
+    assert _build_prefilter(None, off) is None
+    assert off.jev_concurrency == 16
 
     on = Settings(_env_file=None, jev_prefilter_enabled=True, typesafe_api_key="k", jev_threshold=0.05)
     client = _build_jev_client(on)
-    gated = _maybe_gate(client, on, FakeRag())
-    assert isinstance(gated, JevGatedClassifier)
-    assert gated.threshold == 0.05
+    prefilter = _build_prefilter(client, on)
+    assert isinstance(prefilter, JevPrefilter)
+    assert prefilter.threshold == 0.05
     assert client.model == "jev-1.14.0"
