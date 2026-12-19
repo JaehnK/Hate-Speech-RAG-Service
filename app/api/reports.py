@@ -1,7 +1,9 @@
 from collections.abc import Callable, Iterator
+from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
+import anthropic
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
@@ -10,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.analysis.citations import describe_citations
 from app.auth.http import AuthResolver, require_csrf
+from app.auth.crypto import KeyEncryptionService
+from app.auth.services import decrypt_api_keys_for_job
 from app.core.config import Settings
 from app.core.errors import DomainError
 from app.db.models import (
@@ -21,11 +25,16 @@ from app.db.models import (
     ReportSnapshot,
     ScriptAnalysisResult,
     TranscriptSegment,
+    utcnow,
 )
 from app.reporting.builder import target_scope
 from app.reporting.exports import ExportService
+from app.reporting.overview import PROMPT_VERSION, OverviewRejected, build_facts, write_overview
 from app.reporting.pseudonym import MentionRewriter, Pseudonymizer
 from app.reporting.renderers import HtmlReportRenderer
+
+
+OVERVIEW_RETRY_AFTER = timedelta(hours=6)
 
 
 class ExportRequest(BaseModel):
@@ -61,7 +70,7 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
             "title": report.title,
             "created_at": report.created_at,
             "is_public_sample": report.is_public_sample,
-            **(pseudonymizer.report_payload(report.payload, _mentions(session, report, pseudonymizer)) if report.is_public_sample else report.payload),
+            **_without_overview(pseudonymizer.report_payload(report.payload, _mentions(session, report, pseudonymizer)) if report.is_public_sample else report.payload),
             "links": {
                 "comments": f"/api/reports/{report.id}/comments",
                 "script_segments": f"/api/reports/{report.id}/script-segments",
@@ -69,6 +78,36 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
                 "page": f"/reports/{report.id}",
             },
         }
+
+    @router.get("/{report_id}/overview")
+    def get_overview(report_id: UUID, request: Request, response: Response, session: SessionDependency) -> dict[str, Any]:
+        """The report's overview, written by Claude on first request and kept with the report.
+
+        It is billed to the report owner's Anthropic key (the server key for unowned reports).
+        The row is locked while it is written, so a second visitor waits instead of paying twice.
+        """
+        report = _authorized_report(session, report_id, request, response, settings, resolver)
+        stored = _current_overview(report)
+        if stored is not None:
+            return _overview_response(stored)
+        api_key = _overview_key(session, report, settings)
+        if not api_key:
+            return {"status": "unavailable"}
+        locked = session.get(ReportSnapshot, report.id, with_for_update=True, populate_existing=True)
+        stored = _current_overview(locked)
+        if stored is not None:
+            return _overview_response(stored)
+        facts = build_facts(session, locked, _mentions(session, locked, pseudonymizer))
+        try:
+            overview, meta = write_overview(facts, api_key)
+            entry = {"status": "ready", **overview.payload(), **meta, "created_at": utcnow().isoformat()}
+        except OverviewRejected as exc:
+            entry = {"status": "failed", "prompt_version": PROMPT_VERSION, "reason": str(exc)[:500], "created_at": utcnow().isoformat()}
+        except anthropic.APIError:
+            # A bad key or an outage is not the report's fault: keep nothing, try again next visit.
+            return {"status": "unavailable"}
+        locked.payload = {**locked.payload, "overview": entry}
+        return _overview_response(entry)
 
     @router.get("/{report_id}/comments")
     def get_comments(
@@ -276,6 +315,42 @@ def _authorized_report(
     if report.owner_user_id != user.id:
         raise DomainError("REPORT_FORBIDDEN", "이 보고서를 조회할 권한이 없습니다.", status_code=403)
     return report
+
+
+def _without_overview(payload: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in payload.items() if key != "overview"}
+
+
+def _current_overview(report: ReportSnapshot) -> dict[str, Any] | None:
+    """The stored overview if it is still good to serve; a failed one is retried after a while."""
+    stored = (report.payload or {}).get("overview")
+    if not isinstance(stored, dict) or stored.get("prompt_version") != PROMPT_VERSION:
+        return None
+    if stored.get("status") == "failed":
+        try:
+            failed_at = datetime.fromisoformat(stored["created_at"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        return stored if utcnow() - failed_at < OVERVIEW_RETRY_AFTER else None
+    return stored
+
+
+def _overview_response(entry: dict[str, Any]) -> dict[str, Any]:
+    if entry.get("status") != "ready":
+        return {"status": "unavailable"}
+    return {key: entry[key] for key in ("status", "headline", "findings", "caveat", "model", "created_at") if key in entry}
+
+
+def _overview_key(session: Session, report: ReportSnapshot, settings: Settings) -> str | None:
+    if report.owner_user_id is None:
+        return settings.llm_api_key or None
+    if not settings.api_key_encryption_key:
+        return None
+    try:
+        keys = decrypt_api_keys_for_job(session, report.owner_user_id, KeyEncryptionService(settings.api_key_encryption_key))
+    except DomainError:
+        return None
+    return keys.get("anthropic") or None
 
 
 def _report_list_payload(report: ReportSnapshot) -> dict[str, Any]:

@@ -1,4 +1,4 @@
-import type { AnalysisTierList, ApiKeySummary, Methodology, AuthSession, CommentNetwork, CreatedJob, ExportStatus, Job, Page, PublicReportSummary, Report, ReportCommentPage, ReportScriptSegmentPage } from "./types";
+import type { AnalysisTierList, ApiKeySummary, Methodology, AuthSession, CommentNetwork, CreatedJob, ExportStatus, Job, Page, PublicReportSummary, Report, ReportCommentPage, ReportOverview, ReportScriptSegmentPage } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -99,6 +99,11 @@ export interface CommentLines {
   /** [date (ISO) or null, characters, verdict], in posting order. */
   lines: [string | null, number, "group" | "insult" | "none" | "failed"][];
   citations: { title: string; count: number }[];
+}
+
+/** The first request for a report may take half a minute: Claude writes the overview then. */
+export function getReportOverview(reportId: string): Promise<ReportOverview> {
+  return request(`/api/reports/${encodeURIComponent(reportId)}/overview`);
 }
 
 export function getCommentLines(reportId: string): Promise<CommentLines> {
