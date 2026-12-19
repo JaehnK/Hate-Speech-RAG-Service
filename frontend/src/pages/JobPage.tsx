@@ -1,3 +1,4 @@
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Banner } from "@astryxdesign/core/Banner";
 import { BreadcrumbItem, Breadcrumbs } from "@astryxdesign/core/Breadcrumbs";
 import { Button } from "@astryxdesign/core/Button";
@@ -11,7 +12,7 @@ import { useParams } from "react-router-dom";
 import { ApiError, getJob } from "../api";
 import { errorMessage, stepLabel } from "../labels";
 import type { Job, JobStep } from "../types";
-import { ErrorState, LoadingState, StatusLabel } from "../ui/common";
+import { ErrorState, SkeletonBlock, SkeletonLines, StatusLabel } from "../ui/common";
 import { formatDate, formatNumber, reportIdFromPath, TERMINAL_STATUSES } from "../utils";
 
 const POLL_MS = 2000;
@@ -22,7 +23,21 @@ export function JobPage() {
   const { job, fatalError, connectionLost } = useJobPolling(jobId);
 
   if (fatalError) return <ErrorState message={fatalError} />;
-  if (!job) return <LoadingState label="분석 작업을 불러오는 중입니다" />;
+  if (!job) {
+    return (
+      <SkeletonBlock label="분석 작업을 불러오는 중입니다" className="hs-page">
+        <header className="hs-video-header">
+          <div className="hs-thumb hs-thumb--sm"><Skeleton radius={0} /></div>
+          <div className="hs-stack hs-stack--tight hs-skeleton-grow">
+            <Skeleton radius={0} height={20} width={72} index={1} />
+            <Skeleton radius={0} height={36} width="70%" index={2} />
+            <Skeleton radius={0} height={16} width="45%" index={3} />
+          </div>
+        </header>
+        <SkeletonLines count={5} start={4} />
+      </SkeletonBlock>
+    );
+  }
 
   const reportId = reportIdFromPath(job.links.report_api);
   const failedStep = job.steps.find((step) => step.status === "failed");
