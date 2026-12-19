@@ -32,7 +32,7 @@ describe("app shell", () => {
     expect(html).toContain("분석하기");
     expect(html).toContain("Google 로그인이 필요합니다");
     expect(html).toContain("댓글 24개를 선으로 그린 그림");
-    expect(html).toContain("그중 한 줄");
+    expect(html).toContain("댓글 한 줄에 근거 세 가지를 답니다");
     expect(html).toContain('href="/rag-methodology"');
     expect(html).toContain('href="/samples"');
   });
