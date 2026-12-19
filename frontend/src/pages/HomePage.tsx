@@ -11,7 +11,7 @@ import { formatNumber } from "../utils";
 
 /*
  * Search main, after design-handoff/hatescope-redesign/design/alt/Search4-24lines.dc.html.
- * The lines and the quoted comment come from the public sample report (data/comment-lines.json);
+ * The lines and the quoted comment come from the public sample report (세대갈등, report eae3ff5b);
  * the figures under the quote come from /api/methodology so they follow the running RAG.
  */
 
@@ -217,14 +217,15 @@ function JevChoice({ pair, value, onChange }: { pair: { on: AnalysisTier; off: A
 
 type Verdict = "group" | "insult" | "none";
 
-// 24 of the sample report's 1,301 comments: verdict and length (characters, drawn up to 80).
+// 24 of the sample report's 2,343 judged comments, in posting order, picked to keep the report's
+// split (group hate 43%, insults 11%, the rest none): verdict and length (characters, drawn up to 80).
 const LINES: ReadonlyArray<readonly [Verdict, number]> = [
-  ["none", 28.8], ["none", 92], ["none", 241.5], ["group", 460], ["insult", 241.5], ["none", 230],
-  ["insult", 460], ["group", 189.8], ["none", 149.5], ["group", 224.2], ["insult", 207], ["insult", 155.2],
-  ["group", 86.2], ["insult", 333.5], ["insult", 120.8], ["insult", 57.5], ["none", 304.8], ["none", 63.2],
-  ["group", 97.8], ["group", 253], ["group", 212.8], ["group", 253], ["none", 373.8], ["insult", 184],
+  ["none", 460], ["group", 224.2], ["none", 224.2], ["group", 293.2], ["none", 143.8], ["group", 224.2],
+  ["insult", 17.2], ["none", 161], ["group", 460], ["none", 92], ["group", 143.8], ["none", 379.5],
+  ["insult", 373.8], ["group", 212.8], ["none", 460], ["group", 299], ["group", 460], ["none", 230],
+  ["group", 172.5], ["none", 460], ["none", 149.5], ["insult", 322], ["group", 460], ["none", 40.2],
 ];
-const FEATURED = 11; // the line quoted below
+const FEATURED = 15; // the line quoted below
 const STEP_MS = 160;
 const HOLD_STEPS = 12; // how long the finished drawing stays before it starts over
 
@@ -280,18 +281,18 @@ function SampleLine({ methodology }: { methodology: Methodology | null }) {
   const corpus = methodology?.corpus;
   const n = (value: number | null | undefined, fallback: string) => (value == null ? fallback : formatNumber(value));
   const basis = [
-    { term: "분류 기준", title: "욕설·모욕·기타 공격", body: `분류 기준 ${n(corpus?.taxonomy_items, "16")}개 항목 중 하나입니다. 사람을 직접 부르는 멸칭이 여기에 듭니다.` },
-    { term: "법령", title: "형법 제311조(모욕)", body: `국내외 출처 ${n(corpus?.normative_sources, "16")}개를 나눈 ${n(corpus?.normative_chunks, "58")}개 조항에서 찾아 인용했습니다.` },
-    { term: "비슷한 사례", title: "K-HATERS 22552번, 36442번", body: `사람이 먼저 판정해 둔 댓글 ${n(corpus?.examples, "172,157")}건 가운데 뜻이 가까운 두 건입니다.` },
+    { term: "분류 기준", title: "연령 비하", body: `분류 기준 ${n(corpus?.taxonomy_items, "16")}개 항목 중 하나입니다. 나이로 묶은 집단을 근거 없이 한데 깎아내리는 일반화가 여기에 듭니다.` },
+    { term: "인용한 기준", title: "국가인권위원회 혐오표현 대항 안내서", body: `국내외 출처 ${n(corpus?.normative_sources, "16")}개를 나눈 ${n(corpus?.normative_chunks, "58")}개 조항에서 찾아 인용했습니다.` },
+    { term: "비슷한 사례", title: "K-HATERS 111118번, 142882번", body: `사람이 먼저 판정해 둔 댓글 ${n(corpus?.examples, "172,157")}건 가운데 뜻이 가까운 두 건입니다.` },
   ];
   return (
     <section className="hs-home-line" aria-labelledby="sample-line-title">
       <h2 id="sample-line-title" className="hs-home-line-title">댓글 한 줄에 근거 세 가지를 답니다</h2>
       <div className="hs-home-specimen">
         <figure className="hs-home-sample">
-          <figcaption className="hs-home-note">샘플 보고서의 댓글 · 좋아요 59</figcaption>
-          <blockquote className="hs-home-quote">자리가 사람을 만든게 아니라 쓰레기를 만들었네</blockquote>
-          <p className="hs-home-verdict"><i aria-hidden="true" />모욕·욕설로 판정</p>
+          <figcaption className="hs-home-note">샘플 보고서의 댓글 · 좋아요 201</figcaption>
+          <blockquote className="hs-home-quote">지금 4050들은 생각하는게 뭔가 다름.. 생각하는게 나도 불행하니 너도 불행해야해 같은 느낌</blockquote>
+          <p className="hs-home-verdict"><i aria-hidden="true" />집단 혐오(연령 비하)로 판정</p>
         </figure>
         <dl className="hs-home-basis" aria-label="이 댓글의 판정 근거">
           {basis.map((item) => (

@@ -1,9 +1,9 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
-import { type CommentFilters, type CommentLines, createExport, getCommentLines, getExport, getHateComments, getReport, getReportNetwork, getReportOverview, getScriptSegments, setReportSharing } from "../api";
+import { type CommentFilters, type CommentLines, createExport, getCommentLines, getExport, getHateComments, getReport, getReportNetwork, getReportOverview, getScriptSegments, deleteReport, setReportSharing } from "../api";
 import { errorMessage } from "../labels";
 import { HateCommentCard, VERDICT_LABELS } from "../report/HateCommentCard";
 import type { CommentNetwork, Report, ReportComment, ReportCommentPage, ReportOverview, ReportScriptSegment, ReportScriptSegmentPage } from "../types";
@@ -71,6 +71,7 @@ export function ReportPage() {
     setFilter({ kind: "author", value: authorKey, label });
     toComments();
   };
+  const showCategory = (value: string) => { setPick(null); setFilter({ kind: "category", value }); toComments(); };
   const collected = report.collection_summary.comments_collected + report.collection_summary.replies_collected;
 
   return (
@@ -84,14 +85,18 @@ export function ReportPage() {
       </header>
       <VideoSource report={report} collected={collected} />
       {report.can_manage && !report.is_public_sample && (
-        <ShareControl reportId={reportId} isShared={Boolean(report.is_shared)} onChange={(isShared) => setReport({ ...report, is_shared: isShared })} />
+        <div className="hs-report-manage">
+          <ShareControl reportId={reportId} isShared={Boolean(report.is_shared)} onChange={(isShared) => setReport({ ...report, is_shared: isShared })} />
+          <DeleteControl reportId={reportId} />
+        </div>
       )}
 
       {exportError && <Banner status="error" title="내려받지 못했습니다" description={exportError} isDismissable onDismiss={() => setExportError(null)} />}
       {report.failure_summary.length > 0 && <Banner status="warning" title="일부 단계를 건너뛰었습니다" description="아래 결과는 모을 수 있었던 데이터만으로 만든 것입니다." />}
 
       <Review reportId={reportId} />
-      <Overview report={report} lines={lines} pick={pick} onPick={(next) => { setFilter(null); setPick(next); }} />
+      <Overview report={report} lines={lines} pick={pick} onPick={(next) => { setFilter(null); setPick(next); }} onCategory={showCategory} />
+      <TypesAndSources report={report} lines={lines} onCategory={showCategory} />
       <CommentsSection
         reportId={reportId}
         report={report}
@@ -99,7 +104,6 @@ export function ReportPage() {
         filter={filter}
         onClear={() => { setPick(null); setFilter(null); }}
       />
-      <TypesAndSources report={report} lines={lines} onCategory={(value) => { setPick(null); setFilter({ kind: "category", value }); toComments(); }} />
       <ScriptSection reportId={reportId} report={report} />
       <NetworkSection reportId={reportId} onShowAuthor={showAuthor} />
       {report.is_public_sample && <p className="hs-home-note hs-report-foot">공개 샘플은 작성자를 실제 계정과 연결되지 않는 가명으로 보여줍니다. 본문 속 @아이디도 같은 방식으로 바꿨습니다.</p>}
@@ -147,6 +151,41 @@ function ShareControl({ reportId, isShared, onChange }: { reportId: string; isSh
       </label>
       {isShared && (
         <button type="button" className="hs-textlink" onClick={() => void copy()} aria-live="polite">{copied ? "복사했습니다" : "링크 복사"}</button>
+      )}
+      {error && <p className="hs-analyze-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** Owner only. Asks once inline, then hides the report (the server keeps it with deleted_at). */
+function DeleteControl({ reportId }: { reportId: string }) {
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    setDeleting(true);
+    setError(null);
+    try {
+      await deleteReport(reportId);
+      navigate("/history", { replace: true });
+    } catch (cause) {
+      setError(errorMessage(cause));
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div className="hs-delete" role="group" aria-label="보고서 삭제">
+      {!asking ? (
+        <button type="button" className="hs-textlink hs-textlink--quiet" onClick={() => setAsking(true)}>보고서 삭제</button>
+      ) : (
+        <>
+          <span>이 보고서를 삭제할까요? 내 분석 목록과 공유 링크에서 사라집니다.</span>
+          <button type="button" className="hs-textlink hs-textlink--danger" onClick={() => void remove()} disabled={deleting} aria-busy={deleting}>{deleting ? "삭제하는 중…" : "삭제"}</button>
+          <button type="button" className="hs-textlink" onClick={() => setAsking(false)} disabled={deleting}>취소</button>
+        </>
       )}
       {error && <p className="hs-analyze-error" role="alert">{error}</p>}
     </div>
@@ -275,7 +314,8 @@ export function Review({ reportId }: { reportId: string }) {
 
 /* ---------- Donut, sentence and strip ---------- */
 
-function Overview({ report, lines, pick, onPick }: { report: Report; lines: CommentLines | null; pick: Pick; onPick: (pick: Pick) => void }) {
+function Overview({ report, lines, pick, onPick, onCategory }: { report: Report; lines: CommentLines | null; pick: Pick; onPick: (pick: Pick) => void; onCategory: (category: string) => void }) {
+  const [byType, setByType] = useState(false);
   const summary = report.comment_analysis_summary;
   const judged = summary.succeeded;
   const split = summary.group_hate_count !== undefined;
@@ -289,10 +329,57 @@ function Overview({ report, lines, pick, onPick }: { report: Report; lines: Comm
   const choose = (next: Exclude<Pick, null>) => () => onPick(pick === next ? null : next);
   const failedLengths = lines?.lines.filter((line) => line[2] === "failed").map((line) => line[1]) ?? [];
 
+  const flagged = counts.group + counts.insult;
+  const types = typeSegments(summary.category_distribution);
+  const canDrill = flagged > 0 && types.length > 0;
+
+  if (byType && canDrill) {
+    const total = types.reduce((sum, segment) => sum + segment.count, 0);
+    return (
+      <section className="hs-overview" aria-label="혐오·모욕 댓글의 세부 유형">
+        <div className="hs-overview-top">
+          <Donut
+            segments={types.map((segment) => ({ key: segment.key, value: segment.count, tone: segment.tone }))}
+            total={total}
+            center={[ratioPercent(types[0].count, total), types[0].label]}
+            label={`혐오·모욕 댓글 ${formatNumber(flagged)}개에 붙은 유형 ${formatNumber(total)}개: ${types.map((segment) => `${segment.label} ${formatNumber(segment.count)}개`).join(", ")}. 누르면 판정 비율로 돌아갑니다`}
+            onToggle={() => setByType(false)}
+          />
+          <div className="hs-overview-text">
+            <p className="hs-overview-kicker">혐오·모욕 댓글 {formatNumber(flagged)}개의 세부 유형</p>
+            <ul className="hs-leaders hs-type-legend">
+              {types.map((segment) => (
+                <li key={segment.key}>
+                  {segment.categories.length === 1 ? (
+                    <button type="button" onClick={() => onCategory(segment.categories[0])} aria-label={`${segment.label} 댓글 ${formatNumber(segment.count)}개 보기`}>
+                      <b className="hs-swatch" data-tone={segment.tone} aria-hidden /><span>{segment.label}</span><i aria-hidden /><strong>{formatNumber(segment.count)}</strong><em>{ratioPercent(segment.count, total).toFixed(1)}%</em>
+                    </button>
+                  ) : (
+                    <><b className="hs-swatch" data-tone={segment.tone} aria-hidden /><span>{segment.label}</span><i aria-hidden /><strong>{formatNumber(segment.count)}</strong><em>{ratioPercent(segment.count, total).toFixed(1)}%</em></>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="hs-home-note">
+              한 댓글에 유형이 여럿 붙으면 각각 세어, 붙은 유형 {formatNumber(total)}개를 100%로 나눴습니다. 유형을 누르면 그 댓글만 봅니다.{" "}
+              <button type="button" className="hs-textlink" onClick={() => setByType(false)}>판정 비율로 돌아가기</button>
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="hs-overview" aria-label="판정 요약">
       <div className="hs-overview-top">
-        <Donut counts={counts} pick={pick} center={center} judged={judged} />
+        <Donut
+          segments={(["group", "insult", "none"] as const).map((key) => ({ key, value: counts[key], tone: key, dim: Boolean(pick && pick !== key) }))}
+          total={judged}
+          center={center}
+          label={`${(["group", "insult", "none"] as const).map((key) => `${VERDICT_LABELS[key]} ${ratioPercent(counts[key], judged).toFixed(1)}%`).join(", ")}${canDrill ? ". 누르면 혐오·모욕 댓글의 세부 유형을 봅니다" : ""}`}
+          onToggle={canDrill ? () => setByType(true) : undefined}
+        />
         <div className="hs-overview-text">
           <p className="hs-sentence">
             댓글 {formatNumber(judged)}개 가운데{" "}
@@ -301,7 +388,7 @@ function Overview({ report, lines, pick, onPick }: { report: Report; lines: Comm
             <NumberButton verdict="none" count={counts.none} pick={pick} onClick={choose("none")} />는 혐오가 아닙니다.
           </p>
           <p className="hs-home-note">
-            숫자를 누르면 그 댓글만 남습니다.
+            숫자를 누르면 그 댓글만 남습니다.{canDrill ? " 도넛을 누르면 혐오·모욕 댓글의 세부 유형이 나옵니다." : ""}
             {summary.failed > 0 && (failedLengths.length > 0
               ? ` ${formatNumber(Math.min(...failedLengths))}자${failedLengths.length > 1 ? " 이상" : ""}인 댓글 ${formatNumber(summary.failed)}개는 판정에 실패해 뺐습니다.`
               : ` 댓글 ${formatNumber(summary.failed)}개는 판정에 실패해 뺐습니다.`)}
@@ -321,30 +408,49 @@ function NumberButton({ verdict, count, pick, onClick }: { verdict: Exclude<Pick
   );
 }
 
-function Donut({ counts, pick, center, judged }: { counts: Record<"group" | "insult" | "none", number>; pick: Pick; center: readonly [number, string]; judged: number }) {
-  const order = ["group", "insult", "none"] as const;
+type DonutSegment = { key: string; value: number; tone: string; dim?: boolean };
+
+/** A ring of segments. With onToggle the whole ring is a button that switches views. */
+function Donut({ segments, total, center, label, onToggle }: { segments: DonutSegment[]; total: number; center: readonly [number, string]; label: string; onToggle?: () => void }) {
   let offset = 0;
-  const gap = 0.3;
-  const label = order.map((key) => `${VERDICT_LABELS[key]} ${ratioPercent(counts[key], judged).toFixed(1)}%`).join(", ");
-  return (
-    <div className="hs-donut">
+  const gap = segments.length > 1 ? 0.3 : 0;
+  const ring = (
+    <>
       <svg viewBox="0 0 200 200" role="img" aria-label={label}>
         <g transform="rotate(-90 100 100)">
-          {order.map((key) => {
-            const share = judged ? (counts[key] / judged) * 100 : 0;
+          {segments.map((segment) => {
+            const share = total ? (segment.value / total) * 100 : 0;
             const arc = Math.max(0, share - gap);
-            const circle = <circle key={key} className={`hs-donut-arc is-${key}`} data-dim={pick && pick !== key ? true : undefined} cx="100" cy="100" r="84" pathLength={100} strokeDasharray={`${arc} ${100 - arc}`} strokeDashoffset={-offset} />;
+            const circle = <circle key={segment.key} className="hs-donut-arc" data-tone={segment.tone} data-dim={segment.dim ? true : undefined} cx="100" cy="100" r="84" pathLength={100} strokeDasharray={`${arc} ${100 - arc}`} strokeDashoffset={-offset} />;
             offset += share;
             return circle;
           })}
         </g>
       </svg>
-      <div className="hs-donut-center" aria-hidden="true">
+      <span className="hs-donut-center" aria-hidden="true">
         <strong>{center[0].toFixed(1)}%</strong>
         <span>{center[1]}</span>
-      </div>
-    </div>
+      </span>
+    </>
   );
+  return onToggle ? (
+    <button type="button" className="hs-donut hs-donut--button" onClick={onToggle} aria-label={label}>{ring}</button>
+  ) : (
+    <div className="hs-donut">{ring}</div>
+  );
+}
+
+const TYPE_TONES = ["t1", "t2", "t3", "t4", "t5"] as const;
+
+/** Category counts among flagged comments: the top five, then the rest as one "기타" slice. */
+function typeSegments(distribution: Record<string, number>) {
+  const ranked = Object.entries(distribution).filter(([name, count]) => name !== "unclassified" && count > 0).sort((a, b) => b[1] - a[1]);
+  const top = ranked.slice(0, TYPE_TONES.length).map(([name, count], index) => ({ key: name, label: categoryLabel(name), count, tone: TYPE_TONES[index], categories: [name] }));
+  const rest = ranked.slice(TYPE_TONES.length);
+  if (rest.length > 0) {
+    top.push({ key: "rest", label: `기타 ${rest.length}개 유형`, count: rest.reduce((sum, [, count]) => sum + count, 0), tone: "rest", categories: rest.map(([name]) => name) });
+  }
+  return top;
 }
 
 function Strip({ lines, pick }: { lines: CommentLines; pick: Pick }) {

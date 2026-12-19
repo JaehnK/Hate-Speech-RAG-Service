@@ -59,12 +59,32 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
         rows = list(
             session.scalars(
                 select(ReportSnapshot)
-                .where(ReportSnapshot.is_public_sample.is_(True))
+                .where(ReportSnapshot.is_public_sample.is_(True), ReportSnapshot.deleted_at.is_(None))
                 .order_by(ReportSnapshot.created_at.desc(), ReportSnapshot.id)
             )
         )
         page = rows[cursor : cursor + limit]
         return _page([_report_list_payload(report) for report in page], cursor, limit, len(rows))
+
+    @router.delete("/{report_id}")
+    def delete_report(report_id: UUID, request: Request, response: Response, session: SessionDependency) -> dict[str, Any]:
+        """Owner only. A soft delete: the report and its job get deleted_at and vanish from every
+        read path, but the rows stay in the database."""
+        if settings.auth_configured:
+            require_csrf(request, settings)
+            user = resolver.required(request, response, session)
+        report = _report(session, report_id)
+        if settings.auth_configured and report.owner_user_id != user.id:
+            raise DomainError("REPORT_FORBIDDEN", "이 보고서를 삭제할 권한이 없습니다.", status_code=403)
+        now = utcnow()
+        report.deleted_at = now
+        report.is_shared = False
+        run = session.get(AnalysisRun, report.analysis_run_id)
+        job = session.get(AnalysisJob, run.job_id) if run else None
+        if job is not None:
+            job.deleted_at = now
+        session.flush()
+        return {"report_id": str(report.id), "deleted": True}
 
     @router.put("/{report_id}/sharing")
     def set_sharing(report_id: UUID, body: SharingRequest, request: Request, response: Response, session: SessionDependency) -> dict[str, Any]:
@@ -317,7 +337,7 @@ def build_report_pages_router(get_session: Callable[[], Iterator[Session]], sett
 
 def _report(session: Session, report_id: UUID) -> ReportSnapshot:
     report = session.get(ReportSnapshot, report_id)
-    if report is None:
+    if report is None or report.deleted_at is not None:
         raise DomainError("REPORT_NOT_FOUND", "보고서를 찾을 수 없습니다.", status_code=404)
     return report
 

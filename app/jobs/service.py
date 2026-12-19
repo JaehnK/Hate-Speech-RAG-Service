@@ -46,7 +46,7 @@ class AnalysisJobService:
         statement = (
             select(ReportSnapshot)
             .join(AnalysisRun, ReportSnapshot.analysis_run_id == AnalysisRun.id)
-            .where(AnalysisRun.job_id == job_id)
+            .where(AnalysisRun.job_id == job_id, ReportSnapshot.deleted_at.is_(None))
             .order_by(ReportSnapshot.created_at.desc())
             .limit(1)
         )

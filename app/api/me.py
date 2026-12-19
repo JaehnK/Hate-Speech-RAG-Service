@@ -28,7 +28,7 @@ def build_me_router(get_session: Callable[[], Iterator[Session]], settings: Sett
         cursor: int = Query(0, ge=0),
     ) -> dict[str, Any]:
         user = resolver.required(request, response, session)
-        statement = select(AnalysisJob).where(AnalysisJob.user_id == user.id)
+        statement = select(AnalysisJob).where(AnalysisJob.user_id == user.id, AnalysisJob.deleted_at.is_(None))
         if job_status:
             statement = statement.where(AnalysisJob.status == job_status)
         rows = list(session.scalars(statement.order_by(AnalysisJob.created_at.desc(), AnalysisJob.id)))
@@ -52,7 +52,7 @@ def build_me_router(get_session: Callable[[], Iterator[Session]], settings: Sett
         rows = list(
             session.scalars(
                 select(ReportSnapshot)
-                .where(ReportSnapshot.owner_user_id == user.id)
+                .where(ReportSnapshot.owner_user_id == user.id, ReportSnapshot.deleted_at.is_(None))
                 .order_by(ReportSnapshot.created_at.desc(), ReportSnapshot.id)
             )
         )

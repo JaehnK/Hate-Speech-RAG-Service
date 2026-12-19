@@ -131,6 +131,10 @@ export function getScriptSegments(reportId: string, cursor = 0): Promise<ReportS
   return request(`/api/reports/${encodeURIComponent(reportId)}/script-segments?${query}`);
 }
 
+export function deleteReport(reportId: string): Promise<{ report_id: string; deleted: boolean }> {
+  return request(`/api/reports/${encodeURIComponent(reportId)}`, { method: "DELETE" });
+}
+
 export function setReportSharing(reportId: string, isShared: boolean): Promise<{ report_id: string; is_shared: boolean }> {
   return request(`/api/reports/${encodeURIComponent(reportId)}/sharing`, {
     method: "PUT",
