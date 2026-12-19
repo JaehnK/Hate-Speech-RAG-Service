@@ -2,7 +2,6 @@ import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
-import { Spinner } from "@astryxdesign/core/Spinner";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { ExternalLink, KeyRound } from "lucide-react";
@@ -13,7 +12,7 @@ import { deleteApiKey, getApiKeys, putApiKey } from "../api";
 import { errorMessage } from "../labels";
 import { useSession } from "../session";
 import type { ApiKeySummary } from "../types";
-import { PageHeader } from "../ui/common";
+import { PageHeader, SkeletonBlock, SkeletonLines } from "../ui/common";
 import { formatDate } from "../utils";
 
 const ISSUE_URL = "https://platform.claude.com/settings/keys";
@@ -93,7 +92,7 @@ export function SettingsPage() {
           <Text type="supporting" as="p">댓글 판정에 씁니다. Claude 사용 요금이 이 키로 청구되고, 검색용 처리 비용은 서비스가 부담합니다.</Text>
         </div>
 
-        {keys === null ? <Spinner label="키 정보를 불러오는 중입니다" /> : (
+        {keys === null ? <SkeletonBlock label="키 정보를 불러오는 중입니다"><SkeletonLines count={2} /></SkeletonBlock> : (
           <>
             {anthropic && (
               <div className="hs-key-row">

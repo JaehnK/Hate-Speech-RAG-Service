@@ -1,6 +1,5 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Heading } from "@astryxdesign/core/Heading";
-import { Spinner } from "@astryxdesign/core/Spinner";
 import { Table } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { type ReactNode, useEffect, useState } from "react";
@@ -8,7 +7,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { getMethodology } from "../api";
 import flowSvg from "../assets/flow.svg?raw";
 import type { Methodology } from "../types";
-import { PageHeader } from "../ui/common";
+import { PageHeader, SkeletonBlock, SkeletonLines } from "../ui/common";
 
 // How the live categories are grouped on the page. Category text itself comes from the
 // server (/api/methodology), i.e. the same cards the classifier reads.
@@ -209,7 +208,7 @@ const SCOPE_ROWS: ScopeRow[] = [
 ];
 
 function ModelsAndPrompt({ methodology }: { methodology: Methodology | null | undefined }) {
-  if (methodology === undefined) return <Spinner label="모델과 판정 규칙을 불러오는 중입니다" />;
+  if (methodology === undefined) return <SkeletonBlock label="모델과 판정 규칙을 불러오는 중입니다"><SkeletonLines count={5} /></SkeletonBlock>;
   if (methodology === null) return <Banner status="error" title="모델과 판정 규칙을 불러오지 못했습니다" description="잠시 후 다시 시도해주세요." />;
   const { models, tiers } = methodology;
   const rows = [
@@ -265,7 +264,7 @@ function ModelsAndPrompt({ methodology }: { methodology: Methodology | null | un
 }
 
 function TaxonomyGroups({ methodology }: { methodology: Methodology | null | undefined }) {
-  if (methodology === undefined) return <Spinner label="유형 판정 기준을 불러오는 중입니다" />;
+  if (methodology === undefined) return <SkeletonBlock label="유형 판정 기준을 불러오는 중입니다"><SkeletonLines count={5} /></SkeletonBlock>;
   const categories = methodology?.taxonomy?.categories;
   if (!categories) return <Banner status="error" title="유형 판정 기준을 불러오지 못했습니다" description="잠시 후 다시 시도해주세요." />;
   const grouped = new Set<string>(CATEGORY_GROUPS.flatMap((group) => group.codes));

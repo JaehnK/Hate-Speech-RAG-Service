@@ -9,9 +9,10 @@ from app.auth.google_oauth import GoogleIdentity
 from app.auth.services import token_hash
 from app.core.config import Settings
 from app.db.base import Base
-from app.db.models import UserApiKey, UserSession
+from app.db.models import User, UserApiKey, UserSession
 from app.jobs.worker import JobWorker
 from app.main import create_app
+from tests.test_reporting_operations import _seed_report
 
 
 class FakeOAuthProvider:
@@ -149,6 +150,44 @@ async def test_private_report_is_owner_only_until_admin_publishes_sample(tmp_pat
         assert (await visitor.get("/api/reports/public")).json()["total"] == 1
         no_csrf = await visitor.post(f"{report_path}/exports", json={"format": "html"})
         assert no_csrf.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_shared_report_opens_by_link_with_authors_masked(tmp_path) -> None:
+    app = create_app(_settings(tmp_path), FakeOAuthProvider(), FakeKeyValidator())
+    Base.metadata.create_all(app.state.engine)
+    transport = httpx.ASGITransport(app=app)
+    headers = {"Origin": "http://test", "X-Requested-With": "hatespeechraw"}
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as owner:
+        await _login(owner)
+        await owner.put("/api/me/api-keys/anthropic", json={"api_key": "anthropic-secret"}, headers=headers)
+        with app.state.session_factory.begin() as session:
+            report = _seed_report(session)
+            report.owner_user_id = session.scalar(select(User.id).where(User.email == "tester@example.com"))
+            report_path = f"/api/reports/{report.id}"
+        mine = (await owner.get(report_path)).json()
+        assert mine["can_manage"] is True and mine["is_shared"] is False
+
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as visitor:
+            assert (await visitor.get(report_path)).status_code == 401
+            assert (await visitor.put(f"{report_path}/sharing", json={"is_shared": True}, headers=headers)).status_code == 401
+            assert (await owner.put(f"{report_path}/sharing", json={"is_shared": True})).status_code == 403  # CSRF
+            shared = await owner.put(f"{report_path}/sharing", json={"is_shared": True}, headers=headers)
+            assert shared.json()["is_shared"] is True
+
+            seen = await visitor.get(report_path)
+            assert seen.status_code == 200
+            assert seen.json()["can_manage"] is False and seen.json()["is_shared"] is True
+            comments = (await visitor.get(f"{report_path}/comments")).json()["items"]
+            owner_comments = (await owner.get(f"{report_path}/comments")).json()["items"]
+            assert comments and any(c["author_channel_id"] for c in owner_comments)
+            assert {c["author_channel_id"] for c in comments}.isdisjoint({c["author_channel_id"] for c in owner_comments if c["author_channel_id"]})
+            assert (await visitor.post(f"{report_path}/exports", json={"format": "html"}, headers=headers)).status_code == 401
+            assert (await visitor.get("/api/reports/public")).json()["items"] == []  # shared is not listed
+
+            await owner.put(f"{report_path}/sharing", json={"is_shared": False}, headers=headers)
+            assert (await visitor.get(report_path)).status_code == 401
 
 
 def test_worker_uses_server_upstage_key_for_user_jobs(tmp_path) -> None:

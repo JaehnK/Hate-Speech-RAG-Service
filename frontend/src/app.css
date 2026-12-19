@@ -182,6 +182,20 @@ body {
 .hs-list { margin: 0; padding-left: 1.25em; font-size: var(--text-supporting-size); display: flex; flex-direction: column; gap: var(--spacing-1); line-height: 1.6; }
 .hs-code { font-family: var(--font-family-code); font-size: var(--text-code-size); }
 
+/* Skeletons: Astryx Skeleton shapes laid out like the content they stand for. */
+.hs-skeleton, .hs-review-skeleton { --color-skeleton: color-mix(in srgb, var(--color-text-primary) 40%, transparent); }
+.hs-skeleton { width: 100%; }
+.hs-skeleton > div { display: flex; flex-direction: column; gap: 12px; }
+.hs-skeleton-page { max-width: 1184px; margin: 0 auto; padding: 48px var(--hs-gutter); }
+.hs-skeleton-lines { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.hs-skeleton-gap { height: 20px; }
+.hs-skeleton-grow { flex: 1 1 auto; min-width: 0; }
+.hs-skeleton-graph { padding: 8px 0; }
+.hs-report-skeleton > div { gap: 14px; }
+.hs-review-skeleton { display: flex; flex-direction: column; gap: 18px; margin-top: 14px; }
+.hs-review-skeleton .hs-review-findings > div { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.hs-entry-skeleton { min-height: 0; align-items: flex-start; }
+.hs-job-row-skeleton { pointer-events: none; }
 .hs-state { min-height: 320px; display: flex; align-items: center; justify-content: center; padding: var(--spacing-8) var(--hs-gutter); }
 
 .hs-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -491,6 +505,8 @@ body {
 .hs-report-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 40px; }
 .hs-report-head h1 { margin: 0; flex: 1 1 560px; min-width: 0; font-weight: 700; font-size: clamp(34px, 4.6vw, 60px); line-height: 1.18; letter-spacing: -0.04em; }
 .hs-report-downloads { display: flex; gap: 24px; }
+.hs-share { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.hs-share .hs-analyze-error { flex-basis: 100%; }
 .hs-report-source { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 8px; }
 .hs-report-thumb { flex: 0 0 auto; display: block; width: 240px; max-width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--color-background-muted); }
 .hs-report-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }

@@ -1,13 +1,13 @@
 import { Banner } from "@astryxdesign/core/Banner";
-import { Spinner } from "@astryxdesign/core/Spinner";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 
-import { type CommentFilters, type CommentLines, createExport, getCommentLines, getExport, getHateComments, getReport, getReportNetwork, getReportOverview, getScriptSegments } from "../api";
+import { type CommentFilters, type CommentLines, createExport, getCommentLines, getExport, getHateComments, getReport, getReportNetwork, getReportOverview, getScriptSegments, setReportSharing } from "../api";
 import { errorMessage } from "../labels";
 import { HateCommentCard, VERDICT_LABELS } from "../report/HateCommentCard";
 import type { CommentNetwork, Report, ReportComment, ReportCommentPage, ReportOverview, ReportScriptSegment, ReportScriptSegmentPage } from "../types";
-import { ErrorState, LoadingState } from "../ui/common";
+import { ErrorState, SkeletonBlock, SkeletonLines } from "../ui/common";
 import { categoryLabel, formatDate, formatDay, formatNumber, formatPlaybackTime, ratioPercent, readableReasoning } from "../utils";
 
 /*
@@ -62,7 +62,7 @@ export function ReportPage() {
   }
 
   if (error) return <ErrorState message={error} />;
-  if (!report) return <LoadingState label="보고서를 불러오는 중입니다" />;
+  if (!report) return <ReportSkeleton />;
 
   const toComments = () => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" });
   const showAuthor = (authorKey: string, label: string) => {
@@ -77,12 +77,15 @@ export function ReportPage() {
     <div className="hs-report">
       <header className="hs-report-head">
         <h1>{report.video.title ?? report.title}</h1>
-        <div className="hs-report-downloads">
+        {(report.can_manage !== false || report.is_public_sample) && <div className="hs-report-downloads">
           <button type="button" className="hs-textlink" onClick={() => void exportReport("html")} disabled={exporting !== null} aria-busy={exporting === "html"}>{exporting === "html" ? "만드는 중…" : "HTML 내려받기"}</button>
           <button type="button" className="hs-textlink" onClick={() => void exportReport("xlsx")} disabled={exporting !== null} aria-busy={exporting === "xlsx"}>{exporting === "xlsx" ? "만드는 중…" : "Excel 내려받기"}</button>
-        </div>
+        </div>}
       </header>
       <VideoSource report={report} collected={collected} />
+      {report.can_manage && !report.is_public_sample && (
+        <ShareControl reportId={reportId} isShared={Boolean(report.is_shared)} onChange={(isShared) => setReport({ ...report, is_shared: isShared })} />
+      )}
 
       {exportError && <Banner status="error" title="내려받지 못했습니다" description={exportError} isDismissable onDismiss={() => setExportError(null)} />}
       {report.failure_summary.length > 0 && <Banner status="warning" title="일부 단계를 건너뛰었습니다" description="아래 결과는 모을 수 있었던 데이터만으로 만든 것입니다." />}
@@ -100,7 +103,88 @@ export function ReportPage() {
       <ScriptSection reportId={reportId} report={report} />
       <NetworkSection reportId={reportId} onShowAuthor={showAuthor} />
       {report.is_public_sample && <p className="hs-home-note hs-report-foot">공개 샘플은 작성자를 실제 계정과 연결되지 않는 가명으로 보여줍니다. 본문 속 @아이디도 같은 방식으로 바꿨습니다.</p>}
+      {!report.is_public_sample && report.is_shared && report.can_manage === false && <p className="hs-home-note hs-report-foot">공유 링크로 보는 보고서는 작성자를 실제 계정과 연결되지 않는 가명으로 보여줍니다. 본문 속 @아이디도 같은 방식으로 바꿨습니다.</p>}
     </div>
+  );
+}
+
+/* ---------- Link sharing (owner only) ---------- */
+
+function ShareControl({ reportId, isShared, onChange }: { reportId: string; isShared: boolean; onChange: (isShared: boolean) => void }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const link = `${window.location.origin}/reports/${reportId}`;
+
+  async function toggle(next: boolean) {
+    setSaving(true);
+    setError(null);
+    try {
+      onChange((await setReportSharing(reportId, next)).is_shared);
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("링크를 복사하지 못했습니다. 주소창의 주소를 복사해 주세요.");
+    }
+  }
+
+  return (
+    <div className="hs-share">
+      <label className="hs-analyze-option hs-switch">
+        <input type="checkbox" role="switch" checked={isShared} disabled={saving} onChange={(event) => void toggle(event.target.checked)} />
+        <span className="hs-switch-track" aria-hidden="true" />
+        <span>링크 공유<span className="hs-switch-hint"> · {isShared ? "로그인 없이 이 주소로 볼 수 있습니다. 작성자는 가명으로 보입니다" : "켜면 로그인 없이 이 주소로 볼 수 있습니다"}</span></span>
+      </label>
+      {isShared && (
+        <button type="button" className="hs-textlink" onClick={() => void copy()} aria-live="polite">{copied ? "복사했습니다" : "링크 복사"}</button>
+      )}
+      {error && <p className="hs-analyze-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/* ---------- Loading shapes ---------- */
+
+/** The report's opening while it loads: title, video strip, overview and the first figures. */
+function ReportSkeleton() {
+  return (
+    <SkeletonBlock label="보고서를 불러오는 중입니다" className="hs-report hs-report-skeleton">
+      <Skeleton radius={0} height={52} width="72%" />
+      <Skeleton radius={0} height={52} width="48%" index={1} />
+      <div className="hs-report-source">
+        <Skeleton radius={0} width={240} height={135} index={2} />
+        <div className="hs-report-source-text"><SkeletonLines count={3} start={3} /></div>
+      </div>
+      <div className="hs-skeleton-gap" />
+      <SkeletonLines count={2} height={30} start={4} />
+      <div className="hs-review-findings">
+        {[0, 1, 2, 3].map((index) => <SkeletonLines key={index} count={3} start={5 + index} />)}
+      </div>
+    </SkeletonBlock>
+  );
+}
+
+/** Rows shaped like comment entries. */
+function EntrySkeleton({ label, rows = 3 }: { label: string; rows?: number }) {
+  return (
+    <SkeletonBlock label={label}>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="hs-entry hs-entry-skeleton">
+          <Skeleton radius={0} width={120} height={16} index={index} />
+          <div className="hs-skeleton-grow"><SkeletonLines count={2} height={22} start={index + 1} /></div>
+        </div>
+      ))}
+    </SkeletonBlock>
   );
 }
 
@@ -157,7 +241,20 @@ export function Review({ reportId }: { reportId: string }) {
     <section className="hs-review" aria-labelledby="review-title" aria-busy={overview === null}>
       <p className="hs-review-by" id="review-title">AI 총평</p>
       {overview === null ? (
-        <p className="hs-review-wait" role="status">AI가 보고서를 읽고 총평을 쓰고 있습니다. 처음 여는 보고서는 30초쯤 걸립니다.</p>
+        <>
+          <p className="hs-review-wait" role="status">AI가 보고서를 읽고 총평을 쓰고 있습니다. 처음 여는 보고서는 30초쯤 걸립니다.</p>
+          <div className="hs-review-skeleton" aria-hidden="true">
+            <SkeletonLines count={2} height={30} />
+            <div className="hs-review-findings">
+              {[0, 1, 2, 3].map((index) => (
+                <div key={index}>
+                  <Skeleton radius={0} height={20} width="40%" index={index} />
+                  <SkeletonLines count={3} start={index + 1} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
       ) : (
         <>
           <p className="hs-review-headline">{overview.headline}</p>
@@ -369,7 +466,7 @@ function CommentsSection({ reportId, report, pick, filter, onClear }: { reportId
         <>
           <div ref={listRef} className="hs-entries" tabIndex={0} role="region" aria-label="댓글 목록" aria-busy={loading} onScroll={measure}>
             {items.map((comment) => <HateCommentCard comment={comment} key={comment.comment_snapshot_id} />)}
-            {loading && items.length === 0 && <div className="hs-state"><Spinner label="댓글을 불러오는 중입니다" /></div>}
+            {loading && items.length === 0 && <EntrySkeleton label="댓글을 불러오는 중입니다" />}
             {!loading && !error && items.length === 0 && <p className="hs-report-empty">{filter ? "조건에 맞는 댓글이 없습니다." : "혐오표현으로 판정된 댓글이 없습니다."}</p>}
           </div>
           {items.length > 0 && (
@@ -462,7 +559,7 @@ function ScriptSection({ reportId, report }: { reportId: string; report: Report 
     <section className="hs-report-section" aria-labelledby="script-title">
       <h2 id="script-title">{flagged.length > 0 ? `영상 속 ${flagged.length === 2 ? "두" : formatNumber(flagged.length)} 장면` : "영상 속 발언"}</h2>
       {error && <Banner status="error" title="자막 판정을 불러오지 못했습니다" description={error} />}
-      {loading && items.length === 0 ? <div className="hs-state"><Spinner label="자막 판정을 불러오는 중입니다" /></div> : (
+      {loading && items.length === 0 ? <EntrySkeleton label="자막 판정을 불러오는 중입니다" rows={2} /> : (
         <>
           <svg className="hs-script-strip" viewBox="0 0 1000 24" preserveAspectRatio="none" role="img" aria-label={`자막 ${formatNumber(items.length)}구간 중 ${formatNumber(flagged.length)}구간이 혐오표현`}>
             {items.map((item) => {
@@ -527,9 +624,9 @@ function NetworkSection({ reportId, onShowAuthor }: { reportId: string; onShowAu
     <section className="hs-report-section" aria-labelledby="network-title">
       <h2 id="network-title">답글이 몰린 곳</h2>
       {error ? <Banner status="error" title="답글 관계를 표시할 수 없습니다" description={error} />
-        : !network ? <div className="hs-state"><Spinner label="답글 관계를 불러오는 중입니다" /></div>
+        : !network ? <SkeletonBlock label="답글 관계를 불러오는 중입니다" className="hs-skeleton-graph"><Skeleton radius={0} height={360} /></SkeletonBlock>
         : (
-          <Suspense fallback={<div className="hs-state"><Spinner label="그래프를 준비하는 중입니다" /></div>}>
+          <Suspense fallback={<SkeletonBlock label="그래프를 준비하는 중입니다" className="hs-skeleton-graph"><Skeleton radius={0} height={360} /></SkeletonBlock>}>
             <CommentNetworkGraph network={network} onShowAuthor={onShowAuthor} />
           </Suspense>
         )}
