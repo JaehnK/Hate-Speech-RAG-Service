@@ -59,6 +59,9 @@ export function JobPage() {
         </div>
       </header>
 
+      {!TERMINAL_STATUSES.has(job.status) && (
+        <Text type="supporting">창을 닫아도 분석은 서버에서 계속됩니다. 끝나면 <a href="/history">내 분석</a>에서 보고서를 열 수 있습니다.</Text>
+      )}
       {connectionLost && (
         <Banner status="warning" title="서버와 연결이 잠시 끊겼습니다" description="분석은 서버에서 계속 진행됩니다. 자동으로 다시 연결하는 중입니다." />
       )}

@@ -90,6 +90,12 @@ export function SettingsPage() {
         <div className="hs-stack hs-stack--tight">
           <Heading level={2} id="key-title">Anthropic API 키</Heading>
           <Text type="supporting" as="p">댓글 판정에 씁니다. Claude 사용 요금이 이 키로 청구되고, 검색용 처리 비용은 서비스가 부담합니다.</Text>
+          {session?.trial?.enabled && !anthropic && (
+            <Text type="supporting" as="p">
+              키가 없어도 무료 분석을 {session.trial.per_user}회 쓸 수 있습니다. 지금 {session.trial.remaining}회 남았습니다.
+              {session.trial.remaining > 0 && !session.trial.budget_open ? " 다만 이번 달 무료 분석은 마감됐습니다." : ""}
+            </Text>
+          )}
         </div>
 
         {keys === null ? <SkeletonBlock label="키 정보를 불러오는 중입니다"><SkeletonLines count={2} /></SkeletonBlock> : (

@@ -431,6 +431,13 @@ body {
 .hs-analyze-go:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 6px; }
 .hs-analyze-go:disabled { color: var(--color-text-secondary); cursor: not-allowed; }
 .hs-analyze-error { margin: 0; color: var(--color-text-error); font-size: 15px; }
+.hs-preview { margin-top: 16px; padding: 20px; display: flex; flex-wrap: wrap; gap: 20px; background: var(--color-background-muted); box-shadow: var(--hs-shadow-well); }
+.hs-preview-thumb { flex: none; width: 200px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.hs-preview-body { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.hs-preview-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.4; }
+.hs-preview-facts { margin: 8px 0 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 4px; }
+.hs-preview-actions { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.hs-preview-actions .hs-analyze-error { flex-basis: 100%; }
 .hs-analyze-cost { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--spacing-2); }
 .hs-analyze-price { color: var(--color-text-primary); font-weight: 600; }
 .hs-analyze-option { display: flex; align-items: flex-start; gap: 12px; padding: 4px 0; cursor: pointer; }
@@ -655,3 +662,10 @@ body {
 .hs-method h1 { font-size: clamp(34px, 4.6vw, 56px); font-weight: 700; letter-spacing: -0.04em; line-height: 1.18; }
 .hs-method .hs-section > h2 { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.35; padding-bottom: 14px; border-bottom: 3px solid var(--color-text-primary); }
 .hs-method .hs-section + .hs-section { border-top: 0; padding-top: var(--spacing-12); }
+
+/* ---------- Feedback ---------- */
+.hs-feedback form { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
+.hs-feedback textarea { width: 100%; padding: 12px 14px; font: inherit; font-size: 16px; color: var(--color-text-primary); background: var(--color-background-muted); border: 0; border-bottom: 2px solid var(--color-text-primary); border-radius: 0; resize: vertical; }
+.hs-feedback textarea:focus-visible { outline: 3px solid var(--color-text-primary); outline-offset: 3px; }
+.hs-feedback-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.hs-feedback-actions .hs-textlink { font-weight: 600; }
