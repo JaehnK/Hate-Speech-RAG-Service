@@ -209,3 +209,12 @@ def test_worker_builds_a_prefilter_only_when_enabled() -> None:
     assert isinstance(prefilter, JevPrefilter)
     assert prefilter.threshold == 0.05
     assert client.model == "jev-1.14.0"
+
+
+def test_worker_module_runs_main_when_started() -> None:
+    # `python -m app.worker_main` is how the VM starts the worker; without this guard it exits at once.
+    import inspect
+
+    import app.worker_main as worker_main
+
+    assert 'if __name__ == "__main__":\n    main()' in inspect.getsource(worker_main)
