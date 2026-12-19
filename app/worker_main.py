@@ -316,3 +316,7 @@ def _build_prefilter(jev_client: JevClient | None, settings: Settings) -> JevPre
     if jev_client is None:
         return None
     return JevPrefilter(jev_client, threshold=settings.jev_threshold)
+
+
+if __name__ == "__main__":
+    main()
