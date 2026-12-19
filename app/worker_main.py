@@ -13,7 +13,7 @@ from app.analysis.embeddings import create_embedding_function
 from app.analysis.executor import RagRuntime, RuntimeMetrics
 from app.analysis.llm_client import AnthropicLlmClient
 from app.analysis.jev_client import JEV_QUESTION_VERSION, JevClient
-from app.analysis.jev_gate import JevGatedClassifier
+from app.analysis.jev_gate import JevPrefilter
 from app.analysis.observability import LangfuseConfig, build_observability_client
 from app.analysis.rag_classifier import DEFAULT_EXAMPLE_MIN_SIMILARITY, RagClassifier
 from app.analysis.result_store import AnalysisResultStore
@@ -194,7 +194,7 @@ def _build_runtime(
     jev_client = _build_jev_client(settings) if tier.jev_prefilter else None
     return RagRuntime(
         [
-            _maybe_gate(jev_client, settings, _build_classifier(
+            _build_classifier(
                 settings,
                 stop_event,
                 embedding_gate,
@@ -204,7 +204,7 @@ def _build_runtime(
                 api_keys["anthropic"],
                 api_keys["upstage"],
                 tier.model,
-            ))
+            )
             for _index in range(slot_count)
         ],
         mode=settings.rag_execution_mode,
@@ -213,6 +213,8 @@ def _build_runtime(
         shutdown_grace_seconds=settings.rag_shutdown_grace_seconds,
         stop_event=stop_event,
         metrics=metrics,
+        prefilter=_build_prefilter(jev_client, settings),
+        prefilter_concurrency=settings.jev_concurrency,
     )
 
 
@@ -310,11 +312,7 @@ def _build_jev_client(settings: Settings) -> JevClient | None:
     )
 
 
-def _maybe_gate(jev_client: JevClient | None, settings: Settings, classifier: RagClassifier):
+def _build_prefilter(jev_client: JevClient | None, settings: Settings) -> JevPrefilter | None:
     if jev_client is None:
-        return classifier
-    return JevGatedClassifier(classifier, jev_client, threshold=settings.jev_threshold)
-
-
-if __name__ == "__main__":
-    main()
+        return None
+    return JevPrefilter(jev_client, threshold=settings.jev_threshold)

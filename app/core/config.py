@@ -37,9 +37,9 @@ class Settings(BaseSettings):
     worker_poll_interval_seconds: float = 2.0
     worker_stale_after_seconds: int = 900
     rag_execution_mode: Literal["sequential", "parallel"] = "sequential"
-    rag_item_concurrency: int = Field(default=4, ge=1, le=16)
-    rag_embedding_concurrency: int = Field(default=4, ge=1, le=16)
-    rag_llm_concurrency: int = Field(default=2, ge=1, le=16)
+    rag_item_concurrency: int = Field(default=8, ge=1, le=16)
+    rag_embedding_concurrency: int = Field(default=6, ge=1, le=16)
+    rag_llm_concurrency: int = Field(default=6, ge=1, le=16)
     rag_item_max_attempts: int = Field(default=3, ge=1, le=5)
     rag_heartbeat_interval_seconds: int = Field(default=30, ge=5)
     rag_shutdown_grace_seconds: int = Field(default=30, ge=5)
@@ -62,6 +62,7 @@ class Settings(BaseSettings):
     typesafe_api_key: str | None = Field(default=None, repr=False)
     jev_model: str = "jev-1.14.0"
     jev_threshold: float = Field(default=0.07, gt=0.0, lt=0.5)
+    jev_concurrency: int = Field(default=16, ge=1, le=32)  # Jev screens every item first, this many at a time
     langfuse_enabled: bool = False
     langfuse_host: str = "http://localhost:3000"
     langfuse_public_key: str | None = None

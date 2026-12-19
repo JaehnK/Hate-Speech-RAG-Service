@@ -76,7 +76,7 @@ YouTube 필터율 17.4%를 적용하면 댓글 1,000건당 약 $1을 아끼고 J
 
 ## 5-1. 서비스 적용
 
-`JEV_PREFILTER_ENABLED=true`일 때 worker가 각 RAG classifier를 `JevGatedClassifier`(`app/analysis/jev_gate.py`)로 감싼다. 기본값은 off다.
+`JEV_PREFILTER_ENABLED=true`일 때 worker의 RAG 실행기가 모든 항목을 먼저 `JevPrefilter`(`app/analysis/jev_gate.py`)로 `JEV_CONCURRENCY`(기본 16)개씩 동시에 거르고, 남은 항목만 RAG로 보낸다. 기본값은 off다.
 
 | 설정 | 기본값 | 의미 |
 | --- | --- | --- |

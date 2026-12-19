@@ -18,6 +18,10 @@ class Classifier(Protocol):
     ) -> ClassificationResult: ...
 
 
+class Prefilter(Protocol):
+    def screen(self, input_text: str) -> ClassificationResult | None: ...
+
+
 class RuntimeMetrics:
     def __init__(self) -> None:
         self._lock = Lock()
@@ -79,6 +83,8 @@ class RagRuntime:
         shutdown_grace_seconds: float = 30,
         stop_event: Event | None = None,
         metrics: RuntimeMetrics | None = None,
+        prefilter: Prefilter | None = None,
+        prefilter_concurrency: int = 16,
     ) -> None:
         if mode not in {"sequential", "parallel"}:
             raise ValueError(f"unsupported RAG execution mode: {mode}")
@@ -91,6 +97,8 @@ class RagRuntime:
         self.shutdown_grace_seconds = shutdown_grace_seconds
         self.stop_event = stop_event or Event()
         self.metrics = metrics or RuntimeMetrics()
+        self.prefilter = prefilter
+        self.prefilter_concurrency = max(1, prefilter_concurrency)
 
     def run(
         self,
@@ -127,6 +135,9 @@ class RagRuntime:
                 progress(_progress_payload(
                     completed, succeeded, failed, 0, self.item_concurrency, started, baseline, self.metrics
                 ))
+
+        if self.prefilter is not None:
+            items = self._screen(items, record, heartbeat)
 
         if self.mode == "sequential":
             for item in items:
@@ -197,8 +208,69 @@ class RagRuntime:
         finally:
             executor.shutdown(wait=True, cancel_futures=True)
 
+    def _screen(
+        self,
+        items: Iterable[AnalysisItem],
+        record: Callable[[AnalysisOutcome, int], None],
+        heartbeat: Callable[[], None],
+    ) -> list[AnalysisItem]:
+        """First pass: screen every item with the prefilter, many at a time.
+
+        Cleared items are recorded right away; the rest come back, in their original
+        order, for the RAG pass. The prefilter calls a remote API, so the threads wait on
+        the network and cost the worker little.
+        """
+        prefilter = self.prefilter
+        assert prefilter is not None
+        iterator = iter(enumerate(items))
+        remaining: list[tuple[int, AnalysisItem]] = []
+        pending: dict[Future[ClassificationResult | None], tuple[int, AnalysisItem]] = {}
+        executor = ThreadPoolExecutor(max_workers=self.prefilter_concurrency, thread_name_prefix="prefilter")
+        last_heartbeat = monotonic()
+
+        def submit() -> bool:
+            try:
+                index, item = next(iterator)
+            except StopIteration:
+                return False
+            pending[executor.submit(prefilter.screen, item.text)] = (index, item)
+            return True
+
+        try:
+            for _slot in range(self.prefilter_concurrency * 2):
+                if not submit():
+                    break
+            while pending:
+                if self.stop_event.is_set():
+                    raise WorkerShutdownRequested
+                done, _waiting = wait(pending, timeout=self.heartbeat_interval_seconds, return_when=FIRST_COMPLETED)
+                if monotonic() - last_heartbeat >= self.heartbeat_interval_seconds:
+                    heartbeat()
+                    last_heartbeat = monotonic()
+                for future in done:
+                    index, item = pending.pop(future)
+                    try:
+                        result = future.result()
+                    except Exception:
+                        result = None  # a broken prefilter never fails an item; RAG decides
+                    if result is None:
+                        remaining.append((index, item))
+                    else:
+                        record(_succeeded(item, result), len(pending))
+                    submit()
+        except BaseException:
+            for future in pending:
+                future.cancel()
+            raise
+        finally:
+            executor.shutdown(wait=True, cancel_futures=True)
+        return [item for _index, item in sorted(remaining, key=lambda pair: pair[0])]
+
     def close(self) -> None:
         self.pool.close()
+        close = getattr(self.prefilter, "close", None)
+        if close is not None:
+            close()
 
 
 def _submit_one(
@@ -224,6 +296,10 @@ def _classify(classifier: Classifier, item: AnalysisItem) -> AnalysisOutcome:
             status="failed",
             result_values={"error_code": exc.code, "error_message": str(exc)},
         )
+    return _succeeded(item, result)
+
+
+def _succeeded(item: AnalysisItem, result: ClassificationResult) -> AnalysisOutcome:
     payload = result.payload
     return AnalysisOutcome(
         source_id=item.source_id,
