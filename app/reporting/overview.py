@@ -32,7 +32,7 @@ from app.db.models import (
 )
 from app.reporting.builder import target_scope
 
-PROMPT_VERSION = "report-overview-v1"
+PROMPT_VERSION = "report-overview-v2"
 MODEL = "claude-opus-5-5"
 QUOTES = 8
 SCENES = 5
@@ -43,6 +43,7 @@ SYSTEM_PROMPT = """당신은 '소셜미디어 박사'입니다. 유튜브 댓글
 
 지킬 것
 - 숫자는 사실 묶음(facts)에 적힌 값만 그대로 씁니다. 새로 더하거나 나누거나 반올림하지 않습니다. 비율도 facts에 있는 것만 씁니다.
+- 천 단위에는 쉼표를 붙입니다(1,300개). 날짜는 facts에 적힌 '2026년 7월 16일' 꼴로 쓰고, 같은 해가 이어지면 '7월 17일'처럼 해를 빼도 됩니다.
 - 사람이 아니라 표현을 판정한 보고서입니다. 영상 제작자, 출연자, 댓글 작성자를 '혐오 집단', '악플러'처럼 규정하지 않습니다. 작성자는 이름이나 별칭으로 부르지 않고 '한 작성자'처럼 씁니다.
 - 원인을 단정하지 않습니다. '영상 때문에', '선동했다'가 아니라 '같은 날 몰렸다', '함께 나타났다'처럼 관찰한 사실만 씁니다.
 - 다른 영상과 비교할 기준이 없으니 '많다', '심각하다' 같은 평가 대신 비율과 개수로 말합니다.
@@ -136,7 +137,7 @@ def build_facts(session: Session, report: ReportSnapshot, scrub: Callable[[str |
 
     days = [
         {
-            "date": day,
+            "date": _korean_date(day),
             "comments": sum(counts.values()),
             "group_hate": counts["group"],
             "insult": counts["insult"],
@@ -144,7 +145,7 @@ def build_facts(session: Session, report: ReportSnapshot, scrub: Callable[[str |
         }
         for day, counts in sorted(by_day.items())
     ]
-    busiest = sorted(days, key=lambda d: (-d["comments"], d["date"]))[:10]
+    busiest = sorted(range(len(days)), key=lambda i: (-days[i]["comments"], i))[:10]
 
     quotes = sorted(
         ((comment, result) for comment, result in rows if _verdict(result) in {"group", "insult"}),
@@ -176,10 +177,10 @@ def build_facts(session: Session, report: ReportSnapshot, scrub: Callable[[str |
             for name, count in categories.most_common(6)
         ],
         "most_cited_standards": [{"title": title, "comments": count} for title, count in sorted(cited.items(), key=lambda i: (-i[1], i[0]))[:4]],
-        "first_day": days[0]["date"] if days else None,
-        "last_day": days[-1]["date"] if days else None,
-        "active_days": len(days),
-        "busiest_days": sorted(busiest, key=lambda d: d["date"]),
+        "first_comment_day": days[0]["date"] if days else None,
+        "last_comment_day": days[-1]["date"] if days else None,
+        "days_with_comments": len(days),
+        "busiest_days": [days[i] for i in sorted(busiest)],
         "replies": _replies(session, report),
         "script": _script(session, report),
         "top_liked_flagged_comments": [
@@ -241,6 +242,11 @@ def _script(session: Session, report: ReportSnapshot) -> dict[str, Any] | None:
             for segment, result in flagged[:SCENES]
         ],
     }
+
+
+def _korean_date(iso_day: str) -> str:
+    year, month, day = (int(part) for part in iso_day.split("-"))
+    return f"{year}년 {month}월 {day}일"
 
 
 def _clip(text: str | None, limit: int) -> str:
@@ -357,6 +363,7 @@ def _request(facts: dict[str, Any], issues: list[str]) -> str:
         "아래는 이 보고서에서 코드로 계산한 사실 묶음입니다. 이것만 근거로 총평을 써 주세요.\n"
         "- comments.*_pct는 판정을 마친 댓글(judged) 대비 비율입니다.\n"
         "- types_among_flagged는 혐오로 판정한 댓글(집단 혐오+모욕·욕설) 안에서 유형별 개수이며, 한 댓글이 여러 유형에 들 수 있습니다.\n"
+        "- days_with_comments는 댓글이 하나라도 달린 날의 수이지 첫날부터 마지막 날까지의 기간이 아닙니다. busiest_days는 댓글이 가장 많았던 날들을 날짜순으로 적은 것입니다.\n"
         "- replies는 답글 연결망입니다. most_replied_author_share_pct는 가장 많은 답글을 받은 한 작성자에게 달린 답글의 비율입니다.\n"
         "- script가 null이면 자막이 없던 영상입니다. replies가 null이면 답글 연결망이 없습니다.\n\n"
         f"<facts>\n{json.dumps(facts, ensure_ascii=False, indent=1)}\n</facts>"
