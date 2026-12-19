@@ -8,7 +8,7 @@ import { errorMessage } from "../labels";
 import { HateCommentCard, VERDICT_LABELS } from "../report/HateCommentCard";
 import type { CommentNetwork, Report, ReportComment, ReportCommentPage, ReportOverview, ReportScriptSegment, ReportScriptSegmentPage } from "../types";
 import { ErrorState, LoadingState } from "../ui/common";
-import { categoryLabel, formatDate, formatNumber, formatPlaybackTime, ratioPercent, readableReasoning } from "../utils";
+import { categoryLabel, formatDate, formatDay, formatNumber, formatPlaybackTime, ratioPercent, readableReasoning } from "../utils";
 
 /*
  * Report, after design-handoff/hatescope-redesign/design/source/Report4.dc.html:
@@ -82,7 +82,7 @@ export function ReportPage() {
           <button type="button" className="hs-textlink" onClick={() => void exportReport("xlsx")} disabled={exporting !== null} aria-busy={exporting === "xlsx"}>{exporting === "xlsx" ? "만드는 중…" : "Excel 내려받기"}</button>
         </div>
       </header>
-      <p className="hs-home-note">{[report.video.channel_title, `${formatDate(report.created_at)} 분석`, `댓글과 답글 ${formatNumber(collected)}개`].filter(Boolean).join(" · ")}</p>
+      <VideoSource report={report} collected={collected} />
 
       {exportError && <Banner status="error" title="내려받지 못했습니다" description={exportError} isDismissable onDismiss={() => setExportError(null)} />}
       {report.failure_summary.length > 0 && <Banner status="warning" title="일부 단계를 건너뛰었습니다" description="아래 결과는 모을 수 있었던 데이터만으로 만든 것입니다." />}
@@ -100,6 +100,39 @@ export function ReportPage() {
       <ScriptSection reportId={reportId} report={report} />
       <NetworkSection reportId={reportId} onShowAuthor={showAuthor} />
       {report.is_public_sample && <p className="hs-home-note hs-report-foot">공개 샘플은 작성자를 실제 계정과 연결되지 않는 가명으로 보여줍니다. 본문 속 @아이디도 같은 방식으로 바꿨습니다.</p>}
+    </div>
+  );
+}
+
+/* ---------- The video the report reads ---------- */
+
+/** Thumbnail and facts of the source video, both linking to it on YouTube. */
+function VideoSource({ report, collected }: { report: Report; collected: number }) {
+  const href = `https://www.youtube.com/watch?v=${encodeURIComponent(report.youtube_video_id)}`;
+  const fallback = `https://i.ytimg.com/vi/${encodeURIComponent(report.youtube_video_id)}/hqdefault.jpg`;
+  const { video } = report;
+  const facts = [
+    video.channel_title,
+    video.published_at && `${formatDay(video.published_at)} 게시`,
+    video.view_count != null && `조회수 ${formatNumber(video.view_count)}회`,
+  ].filter(Boolean).join(" · ");
+  return (
+    <div className="hs-report-source">
+      <a className="hs-report-thumb" href={href} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true">
+        <img
+          src={video.thumbnail_url ?? fallback}
+          alt=""
+          width={320}
+          height={180}
+          loading="lazy"
+          onError={(event) => { if (event.currentTarget.src !== fallback) event.currentTarget.src = fallback; }}
+        />
+      </a>
+      <div className="hs-report-source-text">
+        {facts && <p className="hs-report-source-facts">{facts}</p>}
+        <p className="hs-home-note">{formatDay(report.created_at)} 분석 · 댓글과 답글 {formatNumber(collected)}개</p>
+        <a className="hs-report-source-link" href={href} target="_blank" rel="noopener noreferrer">유튜브에서 원본 영상 보기<span aria-hidden="true"> ↗</span><span className="hs-visually-hidden"> (새 창)</span></a>
+      </div>
     </div>
   );
 }

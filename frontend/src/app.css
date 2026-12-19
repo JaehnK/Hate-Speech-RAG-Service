@@ -491,6 +491,14 @@ body {
 .hs-report-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 40px; }
 .hs-report-head h1 { margin: 0; flex: 1 1 560px; min-width: 0; font-weight: 700; font-size: clamp(34px, 4.6vw, 60px); line-height: 1.18; letter-spacing: -0.04em; }
 .hs-report-downloads { display: flex; gap: 24px; }
+.hs-report-source { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 8px; }
+.hs-report-thumb { flex: 0 0 auto; display: block; width: 240px; max-width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--color-background-muted); }
+.hs-report-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hs-report-source-text { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hs-report-source-facts { margin: 0; font-weight: 600; }
+.hs-report-source-link { width: fit-content; margin-top: 6px; color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--hs-signal); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.hs-report-source-link:hover { text-decoration-thickness: 3px; }
+.hs-report-source-link:focus-visible { outline: 3px solid var(--color-text-primary); outline-offset: 3px; }
 .hs-textlink { padding: 10px 0; font: inherit; color: var(--color-text-primary); background: transparent; border: 0; text-decoration: underline; text-underline-offset: 5px; cursor: pointer; }
 .hs-textlink:hover:not(:disabled) { text-decoration-thickness: 3px; }
 .hs-textlink:disabled { color: var(--color-text-secondary); cursor: progress; }
