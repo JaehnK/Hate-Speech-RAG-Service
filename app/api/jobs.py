@@ -18,6 +18,7 @@ from app.jobs.service import AnalysisJobService
 class CreateJobRequest(BaseModel):
     input_value: str = Field(min_length=1, max_length=2048)
     analysis_tier: str | None = Field(default=None, max_length=32)
+    overview: bool = True  # the social-media-PhD overview, written on the report's first visit
 
 
 def build_jobs_router(get_session: Callable[[], Iterator[Session]], settings: Settings) -> APIRouter:
@@ -40,7 +41,7 @@ def build_jobs_router(get_session: Callable[[], Iterator[Session]], settings: Se
         job = AnalysisJobService(session).create_job(
             body.input_value,
             user_id=user.id if user else None,
-            request_options={"analysis_tier": tier.key},
+            request_options={"analysis_tier": tier.key, "overview": body.overview},
         )
         return {
             "job_id": str(job.id),

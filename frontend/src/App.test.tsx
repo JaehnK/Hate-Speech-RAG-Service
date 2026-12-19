@@ -88,17 +88,20 @@ describe("hate comment evidence", () => {
 });
 
 describe("analysis tier picker", () => {
-  it("opens the cost line to one Jev switch for a prefilter / no-prefilter pair", () => {
+  it("shows one Jev switch for a prefilter / no-prefilter pair, the overview switch and the cost, all in view", () => {
     const base = { model: "claude-haiku-5-5", benchmark_accuracy: 0.767, benchmark_f1: 0.818 };
     const tiers = [
       { ...base, key: "economy", label: "절약", summary: "s", model_label: "Jev 1.14 + Claude Haiku 5.5", jev_prefilter: true, usd_per_1000_comments: 1.25 },
       { ...base, key: "standard", label: "기본", summary: "s", model_label: "Claude Haiku 5.5", jev_prefilter: false, usd_per_1000_comments: 1.45 },
     ];
     const off = renderToStaticMarkup(<TierPicker value="standard" onChange={() => undefined} disabled={false} tiers={tiers} />);
-    const on = renderToStaticMarkup(<TierPicker value="economy" onChange={() => undefined} disabled={false} tiers={tiers} />);
+    const on = renderToStaticMarkup(<TierPicker value="economy" onChange={() => undefined} overview onOverviewChange={() => undefined} disabled={false} tiers={tiers} />);
 
-    expect(off).toContain("<summary>댓글 1,000개에 약 $1.45</summary>");
-    expect(on).toContain("<summary>댓글 1,000개에 약 $1.25</summary>");
+    expect(off).not.toContain("<details");
+    expect(off).toContain("댓글 1,000개에 약 $1.45");
+    expect(on).toContain("댓글 1,000개에 약 $1.25");
+    expect(off).not.toContain("AI 총평 쓰기");
+    expect(on).toMatch(/type="checkbox" role="switch"[^>]*checked[^>]*\/><span class="hs-switch-track" aria-hidden="true"><\/span><span>AI 총평 쓰기/);
     expect(off).toContain('role="switch"');
     expect(off).not.toContain('type="radio"');
     expect(off).toContain("가벼운 모델(Jev)로 먼저 거르기. 약 14% 싸지고 정확도는 77%로 같습니다.");
