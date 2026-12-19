@@ -48,6 +48,7 @@ export interface AnalysisTierList {
 }
 
 export interface CreatedJob {
+  funding?: Funding | null;
   job_id: string;
   youtube_video_id: string;
   status: JobStatus;
@@ -228,6 +229,30 @@ export interface AuthSession {
   display_name: string | null;
   avatar_url: string | null;
   api_keys_registered: { anthropic: boolean };
+  trial?: TrialStatus;
+}
+
+/** Free analyses on the server's key; see app/trial.py. */
+export interface TrialStatus {
+  enabled: boolean;
+  per_user: number;
+  used: number;
+  remaining: number;
+  max_comments: number;
+  budget_open: boolean;
+  active_job_id: string | null;
+}
+
+export type Funding = "trial" | "own_key" | "server";
+
+export interface AnalysisPreview {
+  video: { id: string; title: string | null; channel_title: string | null; thumbnail_url: string | null; comment_count: number | null };
+  funding: Funding;
+  planned_comments: number | null;
+  estimated_minutes: number | null;
+  queue_ahead: number;
+  trial: TrialStatus | null;
+  blocked: { code: string; message: string } | null;
 }
 
 export interface ApiKeySummary {

@@ -3,10 +3,10 @@ import { Button } from "@astryxdesign/core/Button";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { createJob, getAnalysisTiers, getMethodology, getPublicReports } from "../api";
+import { createJob, getAnalysisTiers, getMethodology, getPublicReports, previewJob } from "../api";
 import { errorMessage } from "../labels";
 import { useSession } from "../session";
-import type { AnalysisTier, Methodology, PublicReportSummary } from "../types";
+import type { AnalysisPreview, AnalysisTier, AuthSession, Methodology, PublicReportSummary } from "../types";
 import { formatNumber } from "../utils";
 
 /*
@@ -53,17 +53,24 @@ function accuracyText(methodology: Methodology | null): string {
   return accuracy == null ? "" : `공개 데이터 970건으로 잰 정확도는 ${(Math.round(accuracy * 1000) / 10).toFixed(1)}%이고, `;
 }
 
+/** True when this account analyses on the free trial rather than its own key. */
+function onTrial(session: AuthSession | null | undefined) {
+  return Boolean(session && !session.api_keys_registered.anthropic && session.trial?.enabled);
+}
+
 function AnalysisForm() {
   const navigate = useNavigate();
-  const { session, signIn } = useSession();
+  const { session, signIn, refresh } = useSession();
   const [input, setInput] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [busy, setBusy] = useState<"preview" | "start" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<AnalysisPreview | null>(null);
   const [tiers, setTiers] = useState<AnalysisTier[]>([]);
   const [tier, setTier] = useState<string | undefined>(undefined);
   const [overview, setOverview] = useState(true);
   const [resumeAfterLogin, setResumeAfterLogin] = useState(false);
-  const needsKey = Boolean(session && !session.api_keys_registered.anthropic);
+  const trial = onTrial(session);
+  const needsKey = Boolean(session && !session.api_keys_registered.anthropic && !session.trial?.enabled);
 
   useEffect(() => {
     void getAnalysisTiers()
@@ -71,16 +78,28 @@ function AnalysisForm() {
       .catch(() => setTiers([]));
   }, []);
 
-  async function startJob() {
-    setSubmitting(true);
+  async function check() {
+    setBusy("preview");
     setError(null);
     try {
-      const job = await createJob(input.trim(), tier, overview);
-      navigate(`/jobs/${job.job_id}`);
+      setPreview(await previewJob(input.trim()));
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
-      setSubmitting(false);
+      setBusy(null);
+    }
+  }
+
+  async function start() {
+    setBusy("start");
+    setError(null);
+    try {
+      const job = await createJob(input.trim(), tier, overview);
+      void refresh();
+      navigate(`/jobs/${job.job_id}`);
+    } catch (cause) {
+      setError(errorMessage(cause));
+      setBusy(null);
     }
   }
 
@@ -88,7 +107,7 @@ function AnalysisForm() {
   useEffect(() => {
     if (!resumeAfterLogin || !session) return;
     setResumeAfterLogin(false);
-    if (session.api_keys_registered.anthropic) void startJob();
+    void check();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, resumeAfterLogin]);
 
@@ -104,7 +123,7 @@ function AnalysisForm() {
       return;
     }
     if (needsKey) return;
-    void startJob();
+    void check();
   }
 
   return (
@@ -126,21 +145,84 @@ function AnalysisForm() {
           autoComplete="off"
           placeholder="https://youtu.be/…"
           value={input}
-          onChange={(event) => { setInput(event.target.value); if (error) setError(null); }}
-          disabled={submitting}
+          onChange={(event) => { setInput(event.target.value); setPreview(null); if (error) setError(null); }}
+          disabled={busy !== null}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "video-url-error" : undefined}
         />
-        <button type="submit" className="hs-analyze-go" disabled={submitting || needsKey || session === undefined}>
-          {submitting ? "요청 중…" : "분석하기"}
+        <button type="submit" className="hs-analyze-go" disabled={busy !== null || needsKey || session === undefined}>
+          {busy === "preview" ? "확인 중…" : "분석하기"}
         </button>
       </div>
       {error && <p id="video-url-error" className="hs-analyze-error" role="alert">{error}</p>}
-      {session === null && <p className="hs-home-note">Google 로그인이 필요합니다. 로그인하면 입력한 주소로 바로 분석을 시작합니다.</p>}
-      {tiers.length > 0 && (
-        <TierPicker tiers={tiers} value={tier} onChange={setTier} overview={overview} onOverviewChange={setOverview} disabled={submitting} />
+      {preview && <PreviewCard preview={preview} tier={tiers.find((item) => item.key === tier)} starting={busy === "start"} onStart={() => void start()} onCancel={() => setPreview(null)} />}
+      {!preview && session === null && (
+        <p className="hs-home-note"><strong className="hs-analyze-price">Google 로그인만 하면 무료로 2번 분석할 수 있습니다.</strong> 키 등록은 필요 없습니다.</p>
+      )}
+      {!preview && trial && session?.trial && <TrialNote trial={session.trial} />}
+      {!preview && session && !trial && !needsKey && tiers.length > 0 && (
+        <TierPicker tiers={tiers} value={tier} onChange={setTier} overview={overview} onOverviewChange={setOverview} disabled={busy !== null} />
       )}
     </form>
+  );
+}
+
+function TrialNote({ trial }: { trial: NonNullable<AuthSession["trial"]> }) {
+  if (trial.remaining > 0 && trial.budget_open) {
+    return (
+      <p className="hs-home-note">
+        <strong className="hs-analyze-price">무료 분석 {trial.remaining}회 남음.</strong> 인기 댓글 {formatNumber(trial.max_comments)}개까지 읽고 AI 총평도 씁니다.
+      </p>
+    );
+  }
+  return (
+    <p className="hs-home-note">
+      {trial.remaining > 0 ? "이번 달 무료 분석이 마감됐습니다." : "무료 분석을 모두 썼습니다."} <Link to="/settings">Anthropic API 키를 등록</Link>하면 계속 분석할 수 있습니다.
+    </p>
+  );
+}
+
+/** The check before starting: which video, how many comments, how long, and who pays. */
+function PreviewCard({ preview, tier, starting, onStart, onCancel }: { preview: AnalysisPreview; tier?: AnalysisTier; starting: boolean; onStart: () => void; onCancel: () => void }) {
+  const { video, planned_comments: planned } = preview;
+  const capped = preview.funding === "trial" && video.comment_count != null && planned != null && video.comment_count > planned;
+  const price = preview.funding === "own_key" && tier?.usd_per_1000_comments != null && planned ? `약 $${((planned / 1000) * tier.usd_per_1000_comments).toFixed(2)}` : null;
+  return (
+    <section className="hs-preview" aria-label="분석 전 확인">
+      {video.thumbnail_url && <img src={video.thumbnail_url} alt="" className="hs-preview-thumb" />}
+      <div className="hs-preview-body">
+        <p className="hs-preview-title">{video.title ?? video.id}</p>
+        {video.channel_title && <p className="hs-home-note">{video.channel_title}</p>}
+        <ul className="hs-preview-facts">
+          <li>
+            {video.comment_count == null
+              ? "댓글 수를 알 수 없습니다. 모을 수 있는 만큼 분석합니다."
+              : capped
+                ? `댓글 ${formatNumber(video.comment_count)}개 중 인기 댓글 ${formatNumber(planned ?? 0)}개를 분석합니다.`
+                : `댓글 ${formatNumber(video.comment_count)}개를 분석합니다.`}
+          </li>
+          {preview.estimated_minutes != null && (
+            <li>약 {formatNumber(preview.estimated_minutes)}분 걸립니다{preview.queue_ahead > 0 ? ` · 앞에 ${formatNumber(preview.queue_ahead)}건 대기 중` : ""}. 창을 닫아도 분석은 계속됩니다.</li>
+          )}
+          {preview.funding === "trial" && preview.trial && !preview.blocked && (
+            <li><strong>무료 분석 1회</strong>를 씁니다. (남은 횟수 {preview.trial.remaining}회)</li>
+          )}
+          {preview.funding === "own_key" && <li>등록한 Anthropic 키로 청구됩니다{price ? ` · ${price}` : ""}.</li>}
+        </ul>
+        {preview.blocked ? (
+          <div className="hs-preview-actions">
+            <p className="hs-analyze-error" role="alert">{preview.blocked.message}</p>
+            {preview.blocked.code !== "TRIAL_BUSY" && <Button size="sm" label="키 등록하기" href="/settings" />}
+            <button type="button" className="hs-textlink" onClick={onCancel}>닫기</button>
+          </div>
+        ) : (
+          <div className="hs-preview-actions">
+            <Button label={starting ? "시작하는 중…" : "분석 시작"} variant="primary" onClick={onStart} isDisabled={starting} />
+            <button type="button" className="hs-textlink" onClick={onCancel} disabled={starting}>취소</button>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 

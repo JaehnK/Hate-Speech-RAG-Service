@@ -1,10 +1,11 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { type CommentFilters, type CommentLines, createExport, getCommentLines, getExport, getHateComments, getReport, getReportNetwork, getReportOverview, getScriptSegments, deleteReport, setReportSharing } from "../api";
+import { type CommentFilters, type CommentLines, createExport, getCommentLines, getExport, getHateComments, getReport, getReportNetwork, getReportOverview, getScriptSegments, deleteReport, sendFeedback, setReportSharing } from "../api";
 import { errorMessage } from "../labels";
+import { useSession } from "../session";
 import { HateCommentCard, VERDICT_LABELS } from "../report/HateCommentCard";
 import type { CommentNetwork, Report, ReportComment, ReportCommentPage, ReportOverview, ReportScriptSegment, ReportScriptSegmentPage } from "../types";
 import { ErrorState, SkeletonBlock, SkeletonLines } from "../ui/common";
@@ -113,7 +114,51 @@ export function ReportPage() {
       <NetworkSection reportId={reportId} onShowAuthor={showAuthor} />
       {report.is_public_sample && <p className="hs-home-note hs-report-foot">공개 샘플은 작성자를 실제 계정과 연결되지 않는 가명으로 보여줍니다. 본문 속 @아이디도 같은 방식으로 바꿨습니다.</p>}
       {!report.is_public_sample && report.is_shared && report.can_manage === false && <p className="hs-home-note hs-report-foot">공유 링크로 보는 보고서는 작성자를 실제 계정과 연결되지 않는 가명으로 보여줍니다. 본문 속 @아이디도 같은 방식으로 바꿨습니다.</p>}
+      <FeedbackBox reportId={reportId} />
     </div>
+  );
+}
+
+/* ---------- Feedback (signed-in readers) ---------- */
+
+function FeedbackBox({ reportId }: { reportId: string }) {
+  const { session } = useSession();
+  const [message, setMessage] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
+  if (!session) return null;
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (!message.trim()) return;
+    setState("sending");
+    setError(null);
+    try {
+      await sendFeedback(message.trim(), reportId);
+      setState("sent");
+      setMessage("");
+    } catch (cause) {
+      setError(errorMessage(cause));
+      setState("idle");
+    }
+  }
+
+  return (
+    <section className="hs-report-section hs-feedback" aria-labelledby="feedback-title">
+      <h2 id="feedback-title">의견 보내기</h2>
+      {state === "sent" ? (
+        <p className="hs-home-note" role="status">고맙습니다. 보내주신 의견은 다음 개선에 반영하겠습니다.</p>
+      ) : (
+        <form onSubmit={(event) => void send(event)}>
+          <label htmlFor="feedback-message" className="hs-home-note">판정이 이상한 댓글, 헷갈린 화면, 있었으면 하는 기능 무엇이든 적어 주세요.</label>
+          <textarea id="feedback-message" rows={4} maxLength={2000} value={message} onChange={(event) => setMessage(event.target.value)} disabled={state === "sending"} />
+          <div className="hs-feedback-actions">
+            <button type="submit" className="hs-textlink" disabled={state === "sending" || !message.trim()}>{state === "sending" ? "보내는 중…" : "보내기"}</button>
+            {error && <p className="hs-analyze-error" role="alert">{error}</p>}
+          </div>
+        </form>
+      )}
+    </section>
   );
 }
 

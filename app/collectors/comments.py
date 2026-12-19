@@ -16,7 +16,13 @@ class CommentCollector:
             for snapshot in session.scalars(select(CommentSnapshot).where(CommentSnapshot.job_id == job.id))
         }
         parent_ids = {youtube_id: snapshot.id for youtube_id, snapshot in existing.items()}
-        for record in self.client.iter_comments(job.youtube_video_id):
+        options = job.request_options or {}
+        limit = options.get("max_comments")  # trial jobs: the first N in YouTube's relevance order
+        order = options.get("comment_order")
+        records = self.client.iter_comments(job.youtube_video_id, order=order) if order else self.client.iter_comments(job.youtube_video_id)
+        for record in records:
+            if limit is not None and len(snapshots) >= limit:
+                break
             snapshot = existing.get(record.youtube_comment_id)
             if snapshot is None:
                 snapshot = CommentSnapshot(

@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import update
 from sqlalchemy.orm import Session, sessionmaker
 
+from app import trial
 from app.analysis.analysis_tiers import AnalysisTier, resolve_tier
 from app.analysis.embeddings import create_embedding_function
 from app.analysis.executor import RagRuntime, RuntimeMetrics
@@ -140,6 +141,9 @@ def _api_keys_for_job(
         job = session.get(AnalysisJob, job_id)
         if job is None:
             raise ValueError(f"unknown job: {job_id}")
+        if job.user_id is not None and trial.is_trial(job):
+            # A free trial analysis: the server pays for Claude as well as the embeddings.
+            return ({"anthropic": settings.llm_api_key or "", "upstage": settings.embedding_api_key or ""}, None)
         if job.user_id is not None:
             if not settings.api_key_encryption_key:
                 raise ValueError("API_KEY_ENCRYPTION_KEY is required for user-owned jobs")

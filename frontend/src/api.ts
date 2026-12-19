@@ -1,4 +1,4 @@
-import type { AnalysisTierList, ApiKeySummary, Methodology, AuthSession, CommentNetwork, CreatedJob, ExportStatus, Job, Page, PublicReportSummary, Report, ReportCommentPage, ReportOverview, ReportScriptSegmentPage } from "./types";
+import type { AnalysisPreview, AnalysisTierList, ApiKeySummary, Methodology, AuthSession, CommentNetwork, CreatedJob, ExportStatus, Job, Page, PublicReportSummary, Report, ReportCommentPage, ReportOverview, ReportScriptSegmentPage } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -67,6 +67,15 @@ export function getAnalysisTiers(): Promise<AnalysisTierList> {
 
 export function getMethodology(): Promise<Methodology> {
   return request("/api/methodology");
+}
+
+export function previewJob(inputValue: string): Promise<AnalysisPreview> {
+  return request(`/api/analysis-jobs/preview?input_value=${encodeURIComponent(inputValue)}`);
+}
+
+export function sendFeedback(message: string, reportId?: string): Promise<{ id: string }> {
+  const body = { message, page: window.location.pathname, ...(reportId ? { report_id: reportId } : {}) };
+  return request("/api/me/feedback", { method: "POST", body: JSON.stringify(body) });
 }
 
 export function createJob(inputValue: string, analysisTier?: string, overview = true): Promise<CreatedJob> {

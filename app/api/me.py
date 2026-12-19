@@ -1,16 +1,25 @@
 from collections.abc import Callable, Iterator
 from typing import Annotated, Any
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.jobs import _job_payload
 from app.api.reports import _report_list_payload
-from app.auth.http import AuthResolver
+from app.auth.http import AuthResolver, require_csrf
 from app.core.config import Settings
-from app.db.models import AnalysisJob, ReportSnapshot
+from app.db.models import AnalysisJob, Feedback, ReportSnapshot
 from app.jobs.service import AnalysisJobService
+
+
+class FeedbackRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    report_id: UUID | None = None
+    page: str | None = Field(default=None, max_length=255)
 
 
 def build_me_router(get_session: Callable[[], Iterator[Session]], settings: Settings) -> APIRouter:
@@ -39,6 +48,15 @@ def build_me_router(get_session: Callable[[], Iterator[Session]], settings: Sett
             report = service.get_report(job.id)
             items.append(_job_payload(job, service.get_steps(job.id), str(report.id) if report else None))
         return _page(items, cursor, limit, len(rows))
+
+    @router.post("/feedback", status_code=201)
+    def send_feedback(body: FeedbackRequest, request: Request, response: Response, session: SessionDependency) -> dict[str, Any]:
+        require_csrf(request, settings)
+        user = resolver.required(request, response, session)
+        row = Feedback(user_id=user.id, report_id=body.report_id, message=body.message.strip(), page=body.page)
+        session.add(row)
+        session.flush()
+        return {"id": str(row.id)}
 
     @router.get("/reports")
     def list_reports(

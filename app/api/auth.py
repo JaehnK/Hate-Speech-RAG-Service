@@ -7,6 +7,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app import trial
 from app.auth.crypto import KeyEncryptionService
 from app.auth.google_oauth import GoogleOAuthClient, GoogleOAuthProvider
 from app.auth.http import OAUTH_STATE_COOKIE, AuthResolver, delete_session_cookie, require_csrf, set_session_cookie
@@ -120,6 +121,7 @@ def build_auth_router(
             "display_name": user.display_name,
             "avatar_url": user.avatar_url,
             "api_keys_registered": {provider: bool(keys.get(provider)) for provider in sorted(SUPPORTED_KEY_PROVIDERS)},
+            "trial": trial.status(session, user.id, settings),
         }
 
     @router.post("/api/auth/logout", status_code=204)

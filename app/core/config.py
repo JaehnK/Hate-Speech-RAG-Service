@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     rag_prompt_version: str = "category-rag-v0.8.1"
     llm_temperature: float = 0.0
     jev_prefilter_enabled: bool = False
+    # Free trial on the server's Anthropic key: per account, per analysis, and per calendar month (UTC).
+    trial_analyses_per_user: int = Field(default=2, ge=0, le=20)
+    trial_max_comments: int = Field(default=1000, ge=50, le=5000)
+    trial_monthly_budget_usd: float = Field(default=100.0, ge=0)
+    trial_overview_usd: float = Field(default=0.30, ge=0)
     typesafe_api_key: str | None = Field(default=None, repr=False)
     jev_model: str = "jev-1.14.0"
     jev_threshold: float = Field(default=0.07, gt=0.0, lt=0.5)

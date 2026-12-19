@@ -30,7 +30,7 @@ describe("app shell", () => {
     expect(html).toContain('alt="HATESCOPE"');
     expect(html).toContain("영상 주소");
     expect(html).toContain("분석하기");
-    expect(html).toContain("Google 로그인이 필요합니다");
+    expect(html).toContain("Google 로그인만 하면 무료로 2번 분석할 수 있습니다");
     expect(html).toContain("댓글 24개를 선으로 그린 그림");
     expect(html).toContain("댓글 한 줄에 근거 세 가지를 답니다");
     expect(html).toContain('href="/rag-methodology"');
