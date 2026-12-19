@@ -46,7 +46,8 @@ class YouTubeApiClient:
             raise DomainError("VIDEO_NOT_FOUND", "YouTube 영상을 찾을 수 없습니다.", status_code=404)
         return items[0]
 
-    def iter_comments(self, video_id: str) -> Iterator[CommentRecord]:
+    def iter_comments(self, video_id: str, order: str = "time") -> Iterator[CommentRecord]:
+        """Every thread with its replies; order "relevance" puts the comments people see first."""
         page_token = None
         while True:
             params = {
@@ -54,7 +55,7 @@ class YouTubeApiClient:
                 "videoId": video_id,
                 "maxResults": 100,
                 "textFormat": "plainText",
-                "order": "time",
+                "order": order,
             }
             if page_token:
                 params["pageToken"] = page_token

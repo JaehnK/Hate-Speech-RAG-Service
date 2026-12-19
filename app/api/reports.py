@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import trial
 from app.analysis.citations import describe_citations
 from app.auth.http import AuthResolver, require_csrf
 from app.auth.crypto import KeyEncryptionService
@@ -421,6 +422,9 @@ def _overview_wanted(session: Session, report: ReportSnapshot) -> bool:
 def _overview_key(session: Session, report: ReportSnapshot, settings: Settings) -> str | None:
     if report.owner_user_id is None:
         return settings.llm_api_key or None
+    run = session.get(AnalysisRun, report.analysis_run_id)
+    if trial.is_trial(session.get(AnalysisJob, run.job_id) if run else None):
+        return settings.llm_api_key or None  # free trial reports: the server writes the overview too
     if not settings.api_key_encryption_key:
         return None
     try:

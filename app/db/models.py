@@ -393,3 +393,29 @@ class ApiQuotaEvent(Base):
     error_code: Mapped[str | None] = mapped_column(String(64))
     metadata_json: Mapped[dict[str, Any]] = mapped_column("metadata", JSON_VALUE, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TrialGrant(Base):
+    """One free analysis on the server's key: reserved when the job starts, then consumed or refunded."""
+
+    __tablename__ = "trial_grants"
+    __table_args__ = (Index("ix_trial_grants_user_status", "user_id", "status"), Index("ix_trial_grants_created_at", "created_at"))
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    job_id: Mapped[UUID | None] = mapped_column(ForeignKey("analysis_jobs.id", ondelete="SET NULL"), unique=True)
+    status: Mapped[str] = mapped_column(String(16), default="reserved")  # reserved | consumed | refunded
+    estimated_usd: Mapped[float] = mapped_column(Numeric(8, 4), default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Feedback(Base):
+    __tablename__ = "feedback"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    report_id: Mapped[UUID | None] = mapped_column(Uuid)
+    message: Mapped[str] = mapped_column(Text)
+    page: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

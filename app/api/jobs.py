@@ -2,15 +2,20 @@ from collections.abc import Callable, Iterator
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app import trial
 from app.analysis.analysis_tiers import DEFAULT_TIER, available_tiers, default_tier, resolve_tier
 from app.auth.http import AuthResolver, require_csrf
 from app.auth.services import require_valid_api_keys
+from app.external.youtube import YouTubeApiClient
+from app.jobs.video_id import extract_video_id
 from app.core.config import Settings
 from app.core.errors import DomainError
+from sqlalchemy import func, select
+
 from app.db.models import AnalysisJob, JobStep
 from app.jobs.service import AnalysisJobService
 
@@ -30,20 +35,77 @@ def build_jobs_router(get_session: Callable[[], Iterator[Session]], settings: Se
     def list_tiers() -> dict[str, Any]:
         return {"default": default_tier(settings), "items": [tier.public() for tier in available_tiers(settings)]}
 
+    @router.get("/preview")
+    def preview(request: Request, response: Response, session: SessionDependency, input_value: str = Query(min_length=1, max_length=2048)) -> dict[str, Any]:
+        """What starting this analysis would mean: the video, how many comments, who pays, how long."""
+        user = resolver.required(request, response, session) if settings.auth_configured else None
+        video_id = extract_video_id(input_value)
+        lookup = getattr(request.app.state, "video_lookup", None) or YouTubeApiClient(settings.youtube_api_key).get_video
+        video = lookup(video_id)
+        snippet, stats = video.get("snippet", {}), video.get("statistics", {})
+        thumbs = snippet.get("thumbnails", {})
+        comment_count = int(stats["commentCount"]) if str(stats.get("commentCount", "")).isdigit() else None
+        funding, blocked, trial_status = "server", None, None
+        if user is not None:
+            trial_status = trial.status(session, user.id, settings)
+            if _has_valid_keys(session, user.id):
+                funding = "own_key"
+            else:
+                funding = "trial"
+                try:
+                    trial.check_available(session, user.id, settings)
+                except DomainError as exc:
+                    blocked = {"code": exc.code, "message": exc.message}
+        planned = comment_count
+        if funding == "trial" and comment_count is not None:
+            planned = min(comment_count, settings.trial_max_comments)
+        return {
+            "video": {
+                "id": video_id,
+                "title": snippet.get("title"),
+                "channel_title": snippet.get("channelTitle"),
+                "thumbnail_url": (thumbs.get("high") or thumbs.get("medium") or thumbs.get("default") or {}).get("url"),
+                "comment_count": comment_count,
+            },
+            "funding": funding,
+            "planned_comments": planned,
+            "estimated_minutes": _estimated_minutes(session, planned),
+            "queue_ahead": session.scalar(select(func.count()).select_from(AnalysisJob).where(AnalysisJob.status.in_(("pending", "running")))) or 0,
+            "trial": trial_status,
+            "blocked": blocked,
+        }
+
     @router.post("", status_code=status.HTTP_202_ACCEPTED)
     def create_job(body: CreateJobRequest, request: Request, response: Response, session: SessionDependency) -> dict[str, Any]:
         tier = resolve_tier(body.analysis_tier, settings)
         user = None
+        funding = None
         if settings.auth_configured:
             require_csrf(request, settings)
             user = resolver.required(request, response, session)
-            require_valid_api_keys(session, user.id)
-        job = AnalysisJobService(session).create_job(
-            body.input_value,
-            user_id=user.id if user else None,
-            request_options={"analysis_tier": tier.key, "overview": body.overview},
-        )
+            if _has_valid_keys(session, user.id):
+                funding = "own_key"
+            else:
+                trial.check_available(session, user.id, settings)
+                funding = "trial"
+        options: dict[str, Any] = {"analysis_tier": tier.key, "overview": body.overview}
+        if funding == "trial":
+            tier = resolve_tier(trial.trial_tier(settings), settings)
+            options = {
+                "analysis_tier": tier.key,
+                "overview": True,
+                "funding": "trial",
+                "max_comments": settings.trial_max_comments,
+                "comment_order": "relevance",
+            }
+        elif funding:
+            options["funding"] = funding
+        job = AnalysisJobService(session).create_job(body.input_value, user_id=user.id if user else None, request_options=options)
+        if funding == "trial" and user is not None:
+            trial.reserve(session, user.id, job, settings)
+            session.commit()
         return {
+            "funding": funding,
             "job_id": str(job.id),
             "user_id": str(job.user_id) if job.user_id else None,
             "youtube_video_id": job.youtube_video_id,
@@ -70,6 +132,34 @@ def build_jobs_router(get_session: Callable[[], Iterator[Session]], settings: Se
         return {"items": [_step_payload(step) for step in service.get_steps(job_id)]}
 
     return router
+
+
+def _has_valid_keys(session: Session, user_id: UUID) -> bool:
+    try:
+        require_valid_api_keys(session, user_id)
+    except DomainError:
+        return False
+    return True
+
+
+def _estimated_minutes(session: Session, comments: int | None) -> int | None:
+    """Minutes for this many comments at the pace of the last few finished jobs (1.4 s each before any)."""
+    if not comments:
+        return None
+    rows = session.execute(
+        select(AnalysisJob.started_at, AnalysisJob.finished_at, JobStep.metrics)
+        .join(JobStep, (JobStep.job_id == AnalysisJob.id) & (JobStep.step_key == "collect_comments"))
+        .where(AnalysisJob.status.in_(("succeeded", "partial_success")), AnalysisJob.started_at.is_not(None), AnalysisJob.finished_at.is_not(None))
+        .order_by(AnalysisJob.finished_at.desc())
+        .limit(5)
+    ).all()
+    paces = []
+    for started, finished, metrics in rows:
+        collected = int((metrics or {}).get("comments_collected") or 0)
+        if collected >= 50:
+            paces.append((finished - started).total_seconds() / collected)
+    pace = sorted(paces)[len(paces) // 2] if paces else 1.4
+    return max(3, round(comments * pace / 60))
 
 
 def _authorize_job(

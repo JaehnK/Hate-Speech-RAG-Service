@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from app import trial
 from app.core.errors import DomainError
 from app.db.models import AnalysisJob, JobStep, OperationLog, utcnow
 from app.db.repositories import AnalysisJobRepository
@@ -161,6 +162,7 @@ class JobOrchestrator:
         )
         job.status = "failed" if required_failed else "partial_success" if optional_incomplete else "succeeded"
         job.finished_at = utcnow()
+        trial.settle(self.session, job)
         finalize.status = "succeeded"
         finalize.attempt_count += 1
         finalize.started_at = finalize.finished_at = job.finished_at

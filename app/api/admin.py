@@ -5,14 +5,15 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.analysis.taxonomy import DEFAULT_DEFINITION_CORPUS_VERSION
 from app.analysis.collections import AUTHORITATIVE_COLLECTION_NAME, EXAMPLE_COLLECTION_NAME, TAXONOMY_COLLECTION_NAME
 from app.core.config import Settings
 from app.core.errors import DomainError
-from app.db.models import AnalysisJob, ApiQuotaEvent, OperationLog, ReportExport, ReportSnapshot
+from app import trial
+from app.db.models import AnalysisJob, ApiQuotaEvent, Feedback, OperationLog, ReportExport, ReportSnapshot, User, UserApiKey
 from app.db.repositories import AnalysisJobRepository
 
 
@@ -42,6 +43,33 @@ def build_admin_router(get_session: Callable[[], Iterator[Session]], settings: S
             raise DomainError("ADMIN_UNAUTHORIZED", "관리자 인증이 필요합니다.", status_code=401)
 
     router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
+
+    @router.get("/stats")
+    def stats(session: SessionDependency) -> dict[str, Any]:
+        """Who is using it: an active user finished at least one analysis."""
+        done = ("succeeded", "partial_success")
+        count = lambda statement: int(session.scalar(statement) or 0)  # noqa: E731
+        return {
+            "users": count(select(func.count()).select_from(User)),
+            "active_users": count(select(func.count(func.distinct(AnalysisJob.user_id))).where(AnalysisJob.status.in_(done), AnalysisJob.user_id.is_not(None))),
+            "users_with_own_key": count(select(func.count(func.distinct(UserApiKey.user_id))).where(UserApiKey.provider == "anthropic", UserApiKey.is_valid.is_(True))),
+            "jobs": {
+                status: count(select(func.count()).select_from(AnalysisJob).where(AnalysisJob.status == status, AnalysisJob.user_id.is_not(None)))
+                for status in ("pending", "running", "succeeded", "partial_success", "failed")
+            },
+            "shared_reports": count(select(func.count()).select_from(ReportSnapshot).where(ReportSnapshot.is_shared.is_(True), ReportSnapshot.deleted_at.is_(None))),
+            "feedback": count(select(func.count()).select_from(Feedback)),
+            "trial": trial.stats(session, settings),
+        }
+
+    @router.get("/feedback")
+    def list_feedback(session: SessionDependency, limit: int = Query(100, ge=1, le=500)) -> dict[str, Any]:
+        rows = session.scalars(select(Feedback).order_by(Feedback.created_at.desc()).limit(limit))
+        return {"items": [
+            {"id": str(row.id), "user_id": str(row.user_id) if row.user_id else None, "report_id": str(row.report_id) if row.report_id else None,
+             "page": row.page, "message": row.message, "created_at": row.created_at}
+            for row in rows
+        ]}
 
     @router.get("/jobs")
     def list_jobs(
