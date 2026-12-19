@@ -108,6 +108,11 @@ export interface Report {
   is_public_sample?: boolean;
 }
 
+/** The report's overview, written once by Claude in the "social media PhD" persona. */
+export type ReportOverview =
+  | { status: "ready"; headline: string; findings: { title: string; body: string }[]; caveat: string; model?: string; created_at?: string }
+  | { status: "unavailable" };
+
 export interface CommentNetworkNode {
   node_key: string;
   node_type: string;

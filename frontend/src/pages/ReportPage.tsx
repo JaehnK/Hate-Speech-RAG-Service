@@ -3,10 +3,10 @@ import { Spinner } from "@astryxdesign/core/Spinner";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 
-import { type CommentFilters, type CommentLines, createExport, getCommentLines, getExport, getHateComments, getReport, getReportNetwork, getScriptSegments } from "../api";
+import { type CommentFilters, type CommentLines, createExport, getCommentLines, getExport, getHateComments, getReport, getReportNetwork, getReportOverview, getScriptSegments } from "../api";
 import { errorMessage } from "../labels";
 import { HateCommentCard, VERDICT_LABELS } from "../report/HateCommentCard";
-import type { CommentNetwork, Report, ReportComment, ReportCommentPage, ReportScriptSegment, ReportScriptSegmentPage } from "../types";
+import type { CommentNetwork, Report, ReportComment, ReportCommentPage, ReportOverview, ReportScriptSegment, ReportScriptSegmentPage } from "../types";
 import { ErrorState, LoadingState } from "../ui/common";
 import { categoryLabel, formatDate, formatNumber, formatPlaybackTime, ratioPercent, readableReasoning } from "../utils";
 
@@ -87,6 +87,7 @@ export function ReportPage() {
       {exportError && <Banner status="error" title="내려받지 못했습니다" description={exportError} isDismissable onDismiss={() => setExportError(null)} />}
       {report.failure_summary.length > 0 && <Banner status="warning" title="일부 단계를 건너뛰었습니다" description="아래 결과는 모을 수 있었던 데이터만으로 만든 것입니다." />}
 
+      <Review reportId={reportId} />
       <Overview report={report} lines={lines} pick={pick} onPick={(next) => { setFilter(null); setPick(next); }} />
       <CommentsSection
         reportId={reportId}
@@ -100,6 +101,45 @@ export function ReportPage() {
       <NetworkSection reportId={reportId} onShowAuthor={showAuthor} />
       {report.is_public_sample && <p className="hs-home-note hs-report-foot">공개 샘플은 작성자를 실제 계정과 연결되지 않는 가명으로 보여줍니다. 본문 속 @아이디도 같은 방식으로 바꿨습니다.</p>}
     </div>
+  );
+}
+
+/* ---------- Overview by the social media PhD ---------- */
+
+/** Claude's reading of the whole report. Written on the first visit, so it may arrive late; hidden if it cannot be written. */
+export function Review({ reportId }: { reportId: string }) {
+  const [overview, setOverview] = useState<ReportOverview | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setOverview(null);
+    void getReportOverview(reportId)
+      .then((value) => { if (active) setOverview(value); })
+      .catch(() => { if (active) setOverview({ status: "unavailable" }); });
+    return () => { active = false; };
+  }, [reportId]);
+
+  if (overview?.status === "unavailable") return null;
+  return (
+    <section className="hs-review" aria-labelledby="review-title" aria-busy={overview === null}>
+      <p className="hs-review-by" id="review-title">소셜미디어 박사의 총평</p>
+      {overview === null ? (
+        <p className="hs-review-wait" role="status">소셜미디어 박사가 보고서를 읽고 있습니다. 처음 여는 보고서는 30초쯤 걸립니다.</p>
+      ) : (
+        <>
+          <p className="hs-review-headline">{overview.headline}</p>
+          <ol className="hs-review-findings">
+            {overview.findings.map((finding) => (
+              <li key={finding.title}>
+                <h3>{finding.title}</h3>
+                <p>{finding.body}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="hs-home-note">{overview.caveat} 이 글은 AI가 소셜미디어 연구자의 관점을 맡아 이 보고서의 집계만 보고 썼습니다.</p>
+        </>
+      )}
+    </section>
   );
 }
 
