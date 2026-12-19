@@ -122,9 +122,9 @@ export function Review({ reportId }: { reportId: string }) {
   if (overview?.status === "unavailable") return null;
   return (
     <section className="hs-review" aria-labelledby="review-title" aria-busy={overview === null}>
-      <p className="hs-review-by" id="review-title">소셜미디어 박사의 총평</p>
+      <p className="hs-review-by" id="review-title">AI 총평</p>
       {overview === null ? (
-        <p className="hs-review-wait" role="status">소셜미디어 박사가 보고서를 읽고 있습니다. 처음 여는 보고서는 30초쯤 걸립니다.</p>
+        <p className="hs-review-wait" role="status">AI가 보고서를 읽고 총평을 쓰고 있습니다. 처음 여는 보고서는 30초쯤 걸립니다.</p>
       ) : (
         <>
           <p className="hs-review-headline">{overview.headline}</p>

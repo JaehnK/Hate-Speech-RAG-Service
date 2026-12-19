@@ -183,7 +183,7 @@ export function TierPicker({ tiers, value, onChange, overview, onOverviewChange,
       )}
       {onOverviewChange && (
         <Switch checked={overview ?? true} onChange={onOverviewChange}>
-          AI 총평 쓰기. 분석이 끝나면 소셜미디어 박사가 보고서를 읽고 총평을 씁니다. 판정 비용과 별도로 보고서마다 한 번 청구됩니다.
+          AI 총평 쓰기. 분석이 끝나면 AI가 소셜미디어 연구자의 관점에서 보고서를 읽고 총평을 씁니다. 판정 비용과 별도로 보고서마다 한 번 청구됩니다.
         </Switch>
       )}
       <p className="hs-home-note">
