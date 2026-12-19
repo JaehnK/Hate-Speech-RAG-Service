@@ -4,11 +4,18 @@ import { Button } from "@astryxdesign/core/Button";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { TopNav, TopNavItem } from "@astryxdesign/core/TopNav";
+import { useEffect } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+
+import { titleFor } from "../seo";
 
 import { useSession } from "../session";
 
 export function AppLayout() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = titleFor(pathname);
+  }, [pathname]);
   return (
     <AppShell variant="wash" height="auto" topNav={<Header />}>
       <Outlet />
