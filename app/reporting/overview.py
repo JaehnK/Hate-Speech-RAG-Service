@@ -32,7 +32,7 @@ from app.db.models import (
 )
 from app.reporting.builder import target_scope
 
-PROMPT_VERSION = "report-overview-v2"
+PROMPT_VERSION = "report-overview-v3"
 MODEL = "claude-opus-5-5"
 QUOTES = 8
 SCENES = 5
@@ -53,7 +53,8 @@ SYSTEM_PROMPT = """당신은 '소셜미디어 박사'입니다. 유튜브 댓글
 
 쓸 것
 - headline: 이 댓글창을 한 문장으로 요약합니다. 60자 안팎.
-- findings: 보고서에서 읽어낼 수 있는 발견 3~4개. title은 15자 안팎의 명사구, body는 2~3문장입니다. 판정 비율, 유형, 시간 흐름, 답글이 몰린 곳, 자막 장면, 많이 인용한 기준 가운데 이 영상에서 두드러진 것을 고릅니다. 같은 내용을 반복하지 않습니다.
+- findings: 보고서에서 읽어낼 수 있는 발견 3~4개. title은 15자 안팎의 명사구, body는 2~3문장입니다. 판정 비율, 유형, 시간 흐름, 답글 연결망, 자막 장면, 많이 인용한 기준 가운데 이 영상에서 두드러진 것을 고릅니다. 같은 내용을 반복하지 않습니다.
+- facts에 network가 있으면 발견 하나는 답글 연결망을 사회연결망 분석의 눈으로 읽습니다. 대화에 참여한 작성자 비율, 서로 답글을 주고받은 쌍, 가장 큰 대화 묶음의 크기, 답글이 몰린 작성자와 그 작성자가 받은 혐오 답글, 혐오 판정 댓글이 소수 작성자에게 몰린 정도 가운데 두드러진 것을 씁니다. 작성자는 '답글을 가장 많이 받은 작성자'처럼 순위로만 부릅니다.
 - caveat: 한 문장."""
 
 SCHEMA = {
@@ -182,6 +183,7 @@ def build_facts(session: Session, report: ReportSnapshot, scrub: Callable[[str |
         "days_with_comments": len(days),
         "busiest_days": [days[i] for i in sorted(busiest)],
         "replies": _replies(session, report),
+        "network": _network(session, report),
         "script": _script(session, report),
         "top_liked_flagged_comments": [
             {
@@ -218,6 +220,91 @@ def _replies(session: Session, report: ReportSnapshot) -> dict[str, Any] | None:
         "top5_authors_received": top5,
         "top5_authors_share_pct": _pct(top5, reply_count),
     }
+
+
+def _network(session: Session, report: ReportSnapshot) -> dict[str, Any] | None:
+    """The author reply graph read as a social network: who talks with whom, where replies
+    gather, and how concentrated the flagged comments are. Authors appear only as ranks."""
+    network = session.scalar(select(CommentNetwork).where(CommentNetwork.analysis_run_id == report.analysis_run_id))
+    if network is None:
+        return None
+    nodes = list(session.scalars(select(CommentNetworkNode).where(CommentNetworkNode.network_id == network.id)))
+    edges = [
+        edge
+        for edge in session.scalars(select(CommentNetworkEdge).where(CommentNetworkEdge.network_id == network.id))
+        if edge.source_node_key != edge.target_node_key
+    ]
+    if not nodes:
+        return None
+    pairs = {(edge.source_node_key, edge.target_node_key) for edge in edges}
+    two_way = {frozenset(pair) for pair in pairs if (pair[1], pair[0]) in pairs}
+    groups = _components(pairs)
+    connected = sum(len(group) for group in groups)
+
+    received: Counter[str] = Counter()
+    received_hate: Counter[str] = Counter()
+    senders: dict[str, set[str]] = {}
+    for edge in edges:
+        weight = int(float(edge.weight))
+        received[edge.target_node_key] += weight
+        if edge.is_hate_speech:
+            received_hate[edge.target_node_key] += weight
+        senders.setdefault(edge.target_node_key, set()).add(edge.source_node_key)
+    by_key = {node.node_key: node for node in nodes}
+    hubs = [key for key, count in received.most_common(3) if count > 0]
+
+    hate_counts = sorted((node.hate_speech_count or 0 for node in nodes), reverse=True)
+    hate_total = sum(hate_counts)
+    hate_writers = sum(1 for count in hate_counts if count > 0)
+    top10 = sum(hate_counts[:10])
+    return {
+        "note": "작성자를 점으로, 답글을 '누가 누구에게'로 이은 연결망입니다. 자기 댓글에 단 답글은 뺐습니다.",
+        "authors": len(nodes),
+        "authors_in_conversations": connected,
+        "authors_in_conversations_pct": _pct(connected, len(nodes)),
+        "reply_pairs": len(pairs),
+        "two_way_pairs": len(two_way),
+        "conversation_groups": len(groups),
+        "largest_group_authors": max((len(group) for group in groups), default=0),
+        "most_replied_authors": [
+            {
+                "rank": rank,
+                "replies_received": received[key],
+                "from_authors": len(senders.get(key, ())),
+                "hate_replies_received": received_hate[key],
+                "own_comments": by_key[key].comment_count if key in by_key else 0,
+                "own_comments_flagged": by_key[key].hate_speech_count if key in by_key else 0,
+            }
+            for rank, key in enumerate(hubs, start=1)
+        ],
+        "authors_with_flagged_comments": hate_writers,
+        "authors_with_flagged_comments_pct": _pct(hate_writers, len(nodes)),
+        "flagged_comments_by_top10_authors": top10,
+        "flagged_comments_by_top10_authors_pct": _pct(top10, hate_total),
+    }
+
+
+def _components(pairs: set[tuple[str, str]]) -> list[set[str]]:
+    """Groups of authors linked by replies in either direction."""
+    links: dict[str, set[str]] = {}
+    for source, target in pairs:
+        links.setdefault(source, set()).add(target)
+        links.setdefault(target, set()).add(source)
+    seen: set[str] = set()
+    groups: list[set[str]] = []
+    for start in links:
+        if start in seen:
+            continue
+        group, stack = set(), [start]
+        while stack:
+            key = stack.pop()
+            if key in group:
+                continue
+            group.add(key)
+            stack.extend(links[key] - group)
+        seen |= group
+        groups.append(group)
+    return groups
 
 
 def _script(session: Session, report: ReportSnapshot) -> dict[str, Any] | None:

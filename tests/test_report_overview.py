@@ -115,6 +115,14 @@ async def test_overview_is_written_once_and_kept_with_the_report(tmp_path, monke
     facts, api_key = calls[0]
     assert api_key == "server-key"
     assert facts["comments"]["group_hate"] == 1 and facts["comments"]["not_hate"] == 1
+    network = facts["network"]  # one reply from author-reply to author-parent
+    assert network["authors"] == 2 and network["authors_in_conversations"] == 2
+    assert network["reply_pairs"] == 1 and network["two_way_pairs"] == 0
+    assert network["conversation_groups"] == 1 and network["largest_group_authors"] == 2
+    hub = network["most_replied_authors"][0]
+    assert hub["rank"] == 1 and hub["replies_received"] == 1 and hub["hate_replies_received"] == 1
+    assert "author-parent" not in json.dumps(network)  # ranks only, no author keys
+    assert network["flagged_comments_by_top10_authors_pct"] == 100.0
     quoted = facts["top_liked_flagged_comments"][0]["text"]
     assert "@Parent" not in quoted and "hate reply" in quoted  # mentions become pseudonyms
     assert "overview" not in report
