@@ -80,6 +80,8 @@ def _authorize_job(
     settings: Settings,
     resolver: AuthResolver,
 ) -> None:
+    if job.deleted_at is not None:
+        raise DomainError("JOB_NOT_FOUND", "분석 작업을 찾을 수 없습니다.", status_code=404)
     if not settings.auth_configured:
         return
     user = resolver.required(request, response, session)

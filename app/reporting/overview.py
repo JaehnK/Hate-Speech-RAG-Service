@@ -32,7 +32,7 @@ from app.db.models import (
 )
 from app.reporting.builder import target_scope
 
-PROMPT_VERSION = "report-overview-v3"
+PROMPT_VERSION = "report-overview-v4"
 MODEL = "claude-opus-5-5"
 QUOTES = 8
 SCENES = 5
@@ -54,7 +54,7 @@ SYSTEM_PROMPT = """당신은 '소셜미디어 박사'입니다. 유튜브 댓글
 쓸 것
 - headline: 이 댓글창을 한 문장으로 요약합니다. 60자 안팎.
 - findings: 보고서에서 읽어낼 수 있는 발견 3~4개. title은 15자 안팎의 명사구, body는 2~3문장입니다. 판정 비율, 유형, 시간 흐름, 답글 연결망, 자막 장면, 많이 인용한 기준 가운데 이 영상에서 두드러진 것을 고릅니다. 같은 내용을 반복하지 않습니다.
-- facts에 network가 있으면 발견 하나는 답글 연결망을 사회연결망 분석의 눈으로 읽습니다. 대화에 참여한 작성자 비율, 서로 답글을 주고받은 쌍, 가장 큰 대화 묶음의 크기, 답글이 몰린 작성자와 그 작성자가 받은 혐오 답글, 혐오 판정 댓글이 소수 작성자에게 몰린 정도 가운데 두드러진 것을 씁니다. 작성자는 '답글을 가장 많이 받은 작성자'처럼 순위로만 부릅니다.
+- facts에 network가 있으면 발견 하나는 답글 연결망을 사회연결망 분석의 눈으로 읽습니다. 대화에 참여한 작성자 비율, 서로 답글을 주고받은 쌍, 가장 큰 대화 묶음의 크기, 답글이 몰린 작성자와 그 작성자가 받은 혐오 답글, 혐오 판정 댓글이 소수 작성자에게 몰린 정도 가운데 두드러진 것을 씁니다. 작성자는 '답글을 가장 많이 받은 작성자'처럼 순위로만 부릅니다. network.note에 적힌 기록 방식의 한계를 넘어 해석하지 않습니다.
 - caveat: 한 문장."""
 
 SCHEMA = {
@@ -258,7 +258,11 @@ def _network(session: Session, report: ReportSnapshot) -> dict[str, Any] | None:
     hate_writers = sum(1 for count in hate_counts if count > 0)
     top10 = sum(hate_counts[:10])
     return {
-        "note": "작성자를 점으로, 답글을 '누가 누구에게'로 이은 연결망입니다. 자기 댓글에 단 답글은 뺐습니다.",
+        "note": (
+            "작성자를 점으로, 답글을 '누가 누구에게'로 이은 연결망입니다. 자기 댓글에 단 답글은 뺐습니다. "
+            "유튜브 답글은 모두 그 댓글 묶음의 첫 댓글 작성자를 향하는 것으로 기록되므로, two_way_pairs는 "
+            "두 사람이 서로의 댓글 묶음에 답글을 단 경우만 셉니다. 이 값이 작거나 0이어도 대화가 일방적이었다는 뜻은 아닙니다."
+        ),
         "authors": len(nodes),
         "authors_in_conversations": connected,
         "authors_in_conversations_pct": _pct(connected, len(nodes)),

@@ -77,7 +77,7 @@ def _authorize_export(
     resolver: AuthResolver,
 ) -> None:
     report = session.get(ReportSnapshot, export.report_snapshot_id)
-    if report is None:
+    if report is None or report.deleted_at is not None:
         raise DomainError("REPORT_NOT_FOUND", "보고서를 찾을 수 없습니다.", status_code=404)
     if not settings.auth_configured or report.is_public_sample:
         return

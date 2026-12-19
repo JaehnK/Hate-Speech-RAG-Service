@@ -1,3 +1,4 @@
+from uuid import UUID
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -188,6 +189,44 @@ async def test_shared_report_opens_by_link_with_authors_masked(tmp_path) -> None
 
             await owner.put(f"{report_path}/sharing", json={"is_shared": False}, headers=headers)
             assert (await visitor.get(report_path)).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_owner_deletes_a_report_softly(tmp_path) -> None:
+    from app.db.models import AnalysisJob, ReportSnapshot
+
+    app = create_app(_settings(tmp_path), FakeOAuthProvider(), FakeKeyValidator())
+    Base.metadata.create_all(app.state.engine)
+    transport = httpx.ASGITransport(app=app)
+    headers = {"Origin": "http://test", "X-Requested-With": "hatespeechraw"}
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as owner:
+        await _login(owner)
+        await owner.put("/api/me/api-keys/anthropic", json={"api_key": "anthropic-secret"}, headers=headers)
+        created = await owner.post("/api/analysis-jobs", json={"input_value": "abcdefghijk"}, headers=headers)
+        assert JobWorker(app.state.session_factory).run_once()
+        status_url = created.json()["status_url"]
+        report_path = (await owner.get(status_url)).json()["links"]["report_api"]
+        await owner.put(f"{report_path}/sharing", json={"is_shared": True}, headers=headers)
+        assert (await owner.get("/api/me/jobs")).json()["total"] == 1
+
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as visitor:
+            assert (await visitor.delete(report_path, headers=headers)).status_code == 401
+        assert (await owner.delete(report_path)).status_code == 403  # CSRF
+        deleted = await owner.delete(report_path, headers=headers)
+        assert deleted.status_code == 200 and deleted.json()["deleted"] is True
+
+        assert (await owner.get(report_path)).status_code == 404
+        assert (await owner.get(status_url)).status_code == 404
+        assert (await owner.get("/api/me/jobs")).json()["total"] == 0
+        assert (await owner.get("/api/me/reports")).json()["total"] == 0
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as visitor:
+            assert (await visitor.get(report_path)).status_code == 404  # sharing ends too
+
+    with app.state.session_factory() as session:  # still in the database
+        report = session.get(ReportSnapshot, UUID(report_path.rsplit("/", 1)[-1]))
+        assert report is not None and report.deleted_at is not None and report.is_shared is False
+        assert session.scalar(select(AnalysisJob)).deleted_at is not None
 
 
 def test_worker_uses_server_upstage_key_for_user_jobs(tmp_path) -> None:
