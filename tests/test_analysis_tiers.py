@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app.analysis.analysis_tiers import DEFAULT_TIER, TIERS, available_tiers, resolve_tier
+from app.analysis.analysis_tiers import DEFAULT_TIER, TIERS, available_tiers, default_tier, resolve_tier
 from app.core.config import Settings
 from app.core.errors import DomainError
 from app.db.base import Base
@@ -30,6 +30,9 @@ def test_economy_tier_needs_jev_enabled() -> None:
 def test_missing_tier_defaults_and_unknown_tier_is_rejected() -> None:
     settings = _settings()
     assert resolve_tier(None, settings).key == DEFAULT_TIER
+    with_jev = _settings(jev_prefilter_enabled=True, typesafe_api_key="k")
+    assert default_tier(with_jev) == "economy"
+    assert resolve_tier(None, with_jev).jev_prefilter is True
     with pytest.raises(DomainError) as error:
         resolve_tier("turbo", settings)
     assert error.value.status_code == 422
