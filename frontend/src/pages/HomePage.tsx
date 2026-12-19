@@ -1,6 +1,6 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { createJob, getAnalysisTiers, getMethodology, getPublicReports } from "../api";
@@ -182,9 +182,7 @@ export function TierPicker({ tiers, value, onChange, overview, onOverviewChange,
         ))
       )}
       {onOverviewChange && (
-        <Switch checked={overview ?? true} onChange={onOverviewChange}>
-          AI 총평 쓰기. 분석이 끝나면 AI가 소셜미디어 연구자의 관점에서 보고서를 읽고 총평을 씁니다. 판정 비용과 별도로 보고서마다 한 번 청구됩니다.
-        </Switch>
+        <Switch checked={overview ?? true} onChange={onOverviewChange} label="AI 총평 쓰기" hint="보고서마다 한 번 추가 청구" />
       )}
       <p className="hs-home-note">
         {cost(selected) && <><strong className="hs-analyze-price">댓글 1,000개에 약 {cost(selected)}</strong>. </>}
@@ -194,12 +192,12 @@ export function TierPicker({ tiers, value, onChange, overview, onOverviewChange,
   );
 }
 
-function Switch({ checked, onChange, children }: { checked: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+function Switch({ checked, onChange, label, hint }: { checked: boolean; onChange: (on: boolean) => void; label: string; hint?: string }) {
   return (
     <label className="hs-analyze-option hs-switch">
       <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span className="hs-switch-track" aria-hidden="true" />
-      <span>{children}</span>
+      <span>{label}{hint && <span className="hs-switch-hint"> · {hint}</span>}</span>
     </label>
   );
 }
@@ -209,11 +207,9 @@ function JevChoice({ pair, value, onChange }: { pair: { on: AnalysisTier; off: A
   const offCost = pair.off.usd_per_1000_comments;
   const saving = onCost !== null && offCost ? Math.round((1 - onCost / offCost) * 100) : 0;
   const same = pair.on.benchmark_accuracy !== null && pair.on.benchmark_accuracy === pair.off.benchmark_accuracy;
-  const facts = [saving > 0 ? `약 ${saving}% 싸지고` : null, same ? `정확도는 ${Math.round((pair.on.benchmark_accuracy ?? 0) * 100)}%로 같습니다` : null].filter(Boolean).join(" ");
+  const hint = [saving > 0 ? `${saving}% 저렴` : null, same ? "정확도 같음" : null].filter(Boolean).join(", ");
   return (
-    <Switch checked={value === pair.on.key} onChange={(on) => onChange(on ? pair.on.key : pair.off.key)}>
-      가벼운 모델(Jev)로 먼저 거르기.{facts ? ` ${facts}.` : ""}
-    </Switch>
+    <Switch checked={value === pair.on.key} onChange={(on) => onChange(on ? pair.on.key : pair.off.key)} label="가벼운 모델(Jev)로 먼저 거르기" hint={hint || undefined} />
   );
 }
 
