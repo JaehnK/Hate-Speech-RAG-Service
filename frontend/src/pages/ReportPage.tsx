@@ -445,7 +445,7 @@ const TYPE_TONES = ["t1", "t2", "t3", "t4", "t5"] as const;
 /** Category counts among flagged comments: the top five, then the rest as one "기타" slice. */
 function typeSegments(distribution: Record<string, number>) {
   const ranked = Object.entries(distribution).filter(([name, count]) => name !== "unclassified" && count > 0).sort((a, b) => b[1] - a[1]);
-  const top = ranked.slice(0, TYPE_TONES.length).map(([name, count], index) => ({ key: name, label: categoryLabel(name), count, tone: TYPE_TONES[index], categories: [name] }));
+  const top: { key: string; label: string; count: number; tone: string; categories: string[] }[] = ranked.slice(0, TYPE_TONES.length).map(([name, count], index) => ({ key: name, label: categoryLabel(name), count, tone: TYPE_TONES[index], categories: [name] }));
   const rest = ranked.slice(TYPE_TONES.length);
   if (rest.length > 0) {
     top.push({ key: "rest", label: `기타 ${rest.length}개 유형`, count: rest.reduce((sum, [, count]) => sum + count, 0), tone: "rest", categories: rest.map(([name]) => name) });
