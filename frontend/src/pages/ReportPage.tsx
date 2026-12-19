@@ -33,6 +33,11 @@ export function ReportPage() {
   const [exporting, setExporting] = useState<string | null>(null);
   const [pick, setPick] = useState<Pick>(null);
   const [filter, setFilter] = useState<ActiveFilter>(null);
+  const videoTitle = report?.video.title ?? report?.title;
+
+  useEffect(() => {
+    if (videoTitle) document.title = `${videoTitle} 댓글 분석 · HATESCOPE`;
+  }, [videoTitle]);
 
   useEffect(() => {
     let active = true;

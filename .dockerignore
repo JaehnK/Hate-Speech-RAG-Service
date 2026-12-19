@@ -27,3 +27,4 @@ frontend
 !frontend/vite.config.ts
 !frontend/src
 !frontend/public
+!frontend/scripts
