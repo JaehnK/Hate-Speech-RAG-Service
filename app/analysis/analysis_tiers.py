@@ -58,15 +58,21 @@ TIERS: dict[str, AnalysisTier] = {
         ),
     )
 }
-DEFAULT_TIER = "standard"
+DEFAULT_TIER = "standard"  # always available; also the tier of jobs stored before tiers existed
+PREFERRED_TIER = "economy"  # same accuracy for less, so it is the default whenever Jev is configured
 
 
 def available_tiers(settings: Settings) -> list[AnalysisTier]:
     return [tier for tier in TIERS.values() if not tier.jev_prefilter or settings.jev_prefilter_enabled]
 
 
+def default_tier(settings: Settings) -> str:
+    keys = [tier.key for tier in available_tiers(settings)]
+    return PREFERRED_TIER if PREFERRED_TIER in keys else DEFAULT_TIER
+
+
 def resolve_tier(key: str | None, settings: Settings) -> AnalysisTier:
-    tier = TIERS.get(key or DEFAULT_TIER)
+    tier = TIERS.get(key or default_tier(settings))
     if tier is None or tier not in available_tiers(settings):
         raise DomainError("ANALYSIS_TIER_UNAVAILABLE", "선택한 분석 단계를 사용할 수 없습니다.", status_code=422)
     return tier

@@ -1,6 +1,6 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { createJob, getAnalysisTiers, getMethodology, getPublicReports } from "../api";
@@ -152,7 +152,7 @@ function jevPair(tiers: AnalysisTier[]): { on: AnalysisTier; off: AnalysisTier }
 const cost = (tier: AnalysisTier | undefined) => (tier?.usd_per_1000_comments == null ? null : `$${tier.usd_per_1000_comments.toFixed(2)}`);
 const COST_NOTE = "비용은 등록한 Anthropic 키로 청구되는 추정치이며, 댓글 길이에 따라 달라집니다.";
 
-/** The cost line opens to the tier choice: one Jev checkbox for a prefilter pair, radios otherwise. */
+/** The cost line opens to the tier choice: one Jev switch for a prefilter pair, radios otherwise. */
 export function TierPicker({ tiers, value, onChange, disabled }: { tiers: AnalysisTier[]; value?: string; onChange: (key: string) => void; disabled: boolean }) {
   const selected = tiers.find((tier) => tier.key === value) ?? tiers[0];
   const pair = jevPair(tiers);
@@ -187,8 +187,9 @@ function JevChoice({ pair, value, onChange }: { pair: { on: AnalysisTier; off: A
   const same = pair.on.benchmark_accuracy !== null && pair.on.benchmark_accuracy === pair.off.benchmark_accuracy;
   const facts = [saving > 0 ? `약 ${saving}% 싸지고` : null, same ? `정확도는 ${Math.round((pair.on.benchmark_accuracy ?? 0) * 100)}%로 같습니다` : null].filter(Boolean).join(" ");
   return (
-    <label className="hs-analyze-option">
-      <input type="checkbox" checked={value === pair.on.key} onChange={(event) => onChange(event.target.checked ? pair.on.key : pair.off.key)} />
+    <label className="hs-analyze-option hs-switch">
+      <input type="checkbox" role="switch" checked={value === pair.on.key} onChange={(event) => onChange(event.target.checked ? pair.on.key : pair.off.key)} />
+      <span className="hs-switch-track" aria-hidden="true" />
       <span>가벼운 모델(Jev)로 먼저 거르기.{facts ? ` ${facts}.` : ""}</span>
     </label>
   );
@@ -207,39 +208,26 @@ const LINES: ReadonlyArray<readonly [Verdict, number]> = [
 ];
 const FEATURED = 11; // the line quoted below
 const STEP_MS = 160;
+const HOLD_STEPS = 12; // how long the finished drawing stays before it starts over
 
+/** The lines paint themselves one by one, hold, and start over; a button pauses it. */
 function CommentLines() {
-  const [shown, setShown] = useState(LINES.length);
+  const [tick, setTick] = useState(LINES.length);
   const [playing, setPlaying] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
 
-  useEffect(() => () => window.clearInterval(timer.current), []);
+  useEffect(() => {
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) setPlaying(true);
+  }, []);
 
-  function stop() {
-    window.clearInterval(timer.current);
-    setPlaying(false);
-  }
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setInterval(() => setTick((n) => (n + 1) % (LINES.length + HOLD_STEPS)), STEP_MS);
+    return () => window.clearInterval(timer);
+  }, [playing]);
 
-  function toggle() {
-    if (playing) return stop();
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      setShown(LINES.length);
-      return;
-    }
-    setPlaying(true);
-    let n = shown >= LINES.length ? 0 : shown;
-    setShown(n);
-    window.clearInterval(timer.current);
-    timer.current = window.setInterval(() => {
-      n += 1;
-      setShown(n);
-      if (n >= LINES.length) stop();
-    }, STEP_MS);
-  }
-
+  const shown = Math.min(tick, LINES.length);
   const groups = LINES.filter(([verdict]) => verdict === "group").length;
   const insults = LINES.filter(([verdict]) => verdict === "insult").length;
-  const label = playing ? "일시정지" : shown >= LINES.length ? "한 줄씩 판정 보기" : "이어서 보기";
 
   return (
     <figure className="hs-lines">
@@ -256,14 +244,13 @@ function CommentLines() {
       </svg>
       <figcaption>
         <div className="hs-lines-controls">
-          <button type="button" className="hs-lines-play" onClick={toggle} aria-pressed={playing}>
+          <button type="button" className="hs-lines-play" onClick={() => setPlaying((value) => !value)}>
             <svg viewBox="8 4 84 95" aria-hidden="true"><path className="hs-mark-ink" d="M8 4H40V80L8 99ZM60 4H92V80H60Z" /><path className="hs-mark-cell" data-on={playing ? undefined : true} d="M44 30H56V54H44Z" /></svg>
-            <span>{label}</span>
+            <span>{playing ? "잠시 멈추기" : "다시 움직이기"}</span>
           </button>
           <span className="hs-key"><i className="is-group" />집단 혐오</span>
           <span className="hs-key"><i className="is-insult" />모욕·욕설</span>
         </div>
-        <p className="hs-home-note">선 하나가 댓글 하나, 길이는 글자 수입니다. 샘플 보고서의 댓글 1,301개 중 {LINES.length}개를 옮겼습니다.</p>
       </figcaption>
     </figure>
   );

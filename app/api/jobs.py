@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.analysis.analysis_tiers import DEFAULT_TIER, available_tiers, resolve_tier
+from app.analysis.analysis_tiers import DEFAULT_TIER, available_tiers, default_tier, resolve_tier
 from app.auth.http import AuthResolver, require_csrf
 from app.auth.services import require_valid_api_keys
 from app.core.config import Settings
@@ -17,7 +17,7 @@ from app.jobs.service import AnalysisJobService
 
 class CreateJobRequest(BaseModel):
     input_value: str = Field(min_length=1, max_length=2048)
-    analysis_tier: str = Field(default=DEFAULT_TIER, max_length=32)
+    analysis_tier: str | None = Field(default=None, max_length=32)
 
 
 def build_jobs_router(get_session: Callable[[], Iterator[Session]], settings: Settings) -> APIRouter:
@@ -27,7 +27,7 @@ def build_jobs_router(get_session: Callable[[], Iterator[Session]], settings: Se
 
     @router.get("/tiers")
     def list_tiers() -> dict[str, Any]:
-        return {"default": DEFAULT_TIER, "items": [tier.public() for tier in available_tiers(settings)]}
+        return {"default": default_tier(settings), "items": [tier.public() for tier in available_tiers(settings)]}
 
     @router.post("", status_code=status.HTTP_202_ACCEPTED)
     def create_job(body: CreateJobRequest, request: Request, response: Response, session: SessionDependency) -> dict[str, Any]:
