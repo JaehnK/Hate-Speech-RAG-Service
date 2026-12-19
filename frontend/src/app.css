@@ -456,14 +456,21 @@ body {
 .hs-key i.is-group { background: var(--hs-data-hate); }
 .hs-key i.is-insult { background: var(--hs-data-insult); }
 
-.hs-home-line { padding: 88px 0 24px; }
-.hs-home-line > .hs-home-note { margin-bottom: 14px; font-size: 17px; }
-.hs-home-quote { margin: 0; font-size: clamp(27px, 4.1vw, 50px); font-weight: 700; line-height: 1.45; letter-spacing: -0.03em; }
-.hs-home-basis { list-style: none; margin: 48px 0 0; padding: 0; border-top: 2px solid var(--hs-signal); display: flex; flex-wrap: wrap; gap: 32px 40px; }
-.hs-home-basis li { flex: 1 1 290px; min-width: 0; position: relative; padding-top: 30px; }
-.hs-home-basis li::before { content: ""; position: absolute; left: 0; top: 0; width: 2px; height: 20px; background: var(--hs-signal); }
-.hs-home-basis h3 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
-.hs-home-basis p { margin: 0; max-width: 320px; }
+.hs-home-line { padding: 96px 0 24px; }
+.hs-home-line-title { margin: 0 0 36px; font-size: clamp(26px, 2.8vw, 34px); font-weight: 700; line-height: 1.35; letter-spacing: -0.03em; }
+.hs-home-specimen { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px 64px; }
+/* The comment is the specimen, not the headline: small, quiet, set in a well. */
+.hs-home-sample { flex: 0 1 380px; min-width: 0; margin: 0; padding: 20px 22px 18px; background: var(--color-background-muted); box-shadow: var(--hs-shadow-well); }
+.hs-home-sample figcaption { font-size: 14px; }
+.hs-home-quote { margin: 10px 0 16px; font-size: 18px; font-weight: 400; line-height: 1.6; color: var(--color-text-secondary); }
+.hs-home-verdict { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+.hs-home-verdict i { display: inline-block; width: 20px; height: 6px; background: var(--hs-data-insult); }
+.hs-home-basis { flex: 1 1 480px; min-width: 0; margin: 0; border-top: 2px solid var(--color-text-primary); }
+.hs-home-basis > div { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 18px 0; border-bottom: 1px solid var(--color-border); }
+.hs-home-basis dt { flex: 0 0 104px; color: var(--color-text-secondary); font-size: 15px; padding-top: 2px; }
+.hs-home-basis dd { flex: 1 1 300px; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.hs-home-basis strong { font-size: 18px; font-weight: 700; }
+.hs-home-basis span { color: var(--color-text-secondary); font-size: 16px; }
 
 .hs-home-close { padding: 104px 0 88px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 40px 64px; }
 .hs-home-more { flex: 1 1 440px; font-size: clamp(28px, 3.4vw, 42px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.35; color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--hs-signal); text-decoration-thickness: 3px; text-underline-offset: 9px; }

@@ -262,22 +262,31 @@ function SampleLine({ methodology }: { methodology: Methodology | null }) {
   const corpus = methodology?.corpus;
   const n = (value: number | null | undefined, fallback: string) => (value == null ? fallback : formatNumber(value));
   const basis = [
-    { title: "욕설·모욕·기타 공격", body: `분류 기준 ${n(corpus?.taxonomy_items, "16")}개 항목 중 하나입니다. 사람을 직접 부르는 멸칭이 여기에 듭니다.` },
-    { title: "형법 제311조(모욕)", body: `국내외 출처 ${n(corpus?.normative_sources, "16")}개를 나눈 ${n(corpus?.normative_chunks, "58")}개 조항에서 찾아 인용했습니다.` },
-    { title: "K-HATERS 22552번, 36442번", body: `사람이 먼저 판정해 둔 댓글 ${n(corpus?.examples, "172,157")}건 가운데 뜻이 가까운 두 건입니다.` },
+    { term: "분류 기준", title: "욕설·모욕·기타 공격", body: `분류 기준 ${n(corpus?.taxonomy_items, "16")}개 항목 중 하나입니다. 사람을 직접 부르는 멸칭이 여기에 듭니다.` },
+    { term: "법령", title: "형법 제311조(모욕)", body: `국내외 출처 ${n(corpus?.normative_sources, "16")}개를 나눈 ${n(corpus?.normative_chunks, "58")}개 조항에서 찾아 인용했습니다.` },
+    { term: "비슷한 사례", title: "K-HATERS 22552번, 36442번", body: `사람이 먼저 판정해 둔 댓글 ${n(corpus?.examples, "172,157")}건 가운데 뜻이 가까운 두 건입니다.` },
   ];
   return (
-    <section className="hs-home-line" aria-labelledby="sample-line">
-      <p className="hs-home-note">그중 한 줄 · 좋아요 59 · 모욕·욕설로 판정</p>
-      <blockquote id="sample-line" className="hs-home-quote">자리가 사람을 만든게 아니라 쓰레기를 만들었네</blockquote>
-      <ul className="hs-home-basis" aria-label="이 댓글의 판정 근거">
-        {basis.map((item) => (
-          <li key={item.title}>
-            <h3>{item.title}</h3>
-            <p>{item.body}</p>
-          </li>
-        ))}
-      </ul>
+    <section className="hs-home-line" aria-labelledby="sample-line-title">
+      <h2 id="sample-line-title" className="hs-home-line-title">댓글 한 줄에 근거 세 가지를 답니다</h2>
+      <div className="hs-home-specimen">
+        <figure className="hs-home-sample">
+          <figcaption className="hs-home-note">샘플 보고서의 댓글 · 좋아요 59</figcaption>
+          <blockquote className="hs-home-quote">자리가 사람을 만든게 아니라 쓰레기를 만들었네</blockquote>
+          <p className="hs-home-verdict"><i aria-hidden="true" />모욕·욕설로 판정</p>
+        </figure>
+        <dl className="hs-home-basis" aria-label="이 댓글의 판정 근거">
+          {basis.map((item) => (
+            <div key={item.term}>
+              <dt>{item.term}</dt>
+              <dd>
+                <strong>{item.title}</strong>
+                <span>{item.body}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </section>
   );
 }
