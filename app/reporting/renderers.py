@@ -38,10 +38,12 @@ RAG_CONTEXT_LABELS = {
 
 
 def _public_view(pseudonymizer: Pseudonymizer | None, report: ReportSnapshot, session: Session, masked: bool | None = None):
-    """(payload, comment id, node key, node label, text) mappers: pseudonymized for public samples
-    and for anyone other than the owner reading a shared report (masked=True)."""
+    """(payload, comment id, node key, node label, text) mappers, pseudonymized unless masked=False.
+
+    Every reader, the owner included, sees pseudonyms: a screenshot or a downloaded file must never
+    put a hate label next to a real account."""
     if masked is None:
-        masked = report.is_public_sample
+        masked = True  # exports: callers pass masked=False only in local single-user mode
     if pseudonymizer is None or not masked:
         return report.payload, (lambda comment_id: comment_id), (lambda key: key), (lambda node: node.label), (lambda text: text)
     scrub = pseudonymizer.mentions(
@@ -160,10 +162,10 @@ class ExcelExporter:
     def __init__(self, pseudonymizer: Pseudonymizer | None = None) -> None:
         self.pseudonymizer = pseudonymizer
 
-    def render(self, session: Session, report: ReportSnapshot) -> bytes:
+    def render(self, session: Session, report: ReportSnapshot, masked: bool | None = None) -> bytes:
         from io import BytesIO
 
-        payload, comment_ref, node_key, author_label, scrub = _public_view(self.pseudonymizer, report, session)
+        payload, comment_ref, node_key, author_label, scrub = _public_view(self.pseudonymizer, report, session, masked)
 
         workbook = Workbook()
         summary = workbook.active
