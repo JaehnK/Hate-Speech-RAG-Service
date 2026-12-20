@@ -461,9 +461,6 @@ body {
 .hs-line.is-group { stroke: var(--hs-data-hate); }
 .hs-line.is-insult { stroke: var(--hs-data-insult); }
 .hs-line.is-pending { stroke: var(--hs-line-pending); }
-.hs-lines-pointer path { stroke: var(--color-text-primary); stroke-width: 1; fill: none; }
-.hs-lines-pointer text { fill: var(--color-text-primary); font-size: 14px; }
-@media (max-width: 900px) { .hs-lines-pointer { display: none; } }
 @media (prefers-reduced-motion: reduce) { .hs-line { transition: none; } }
 .hs-lines figcaption { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
 .hs-lines-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; }
