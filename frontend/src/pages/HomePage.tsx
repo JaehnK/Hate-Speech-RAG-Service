@@ -1,6 +1,7 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 
 import { createJob, getAnalysisTiers, getMethodology, getPublicReports, previewJob } from "../api";
@@ -18,6 +19,8 @@ import { formatNumber } from "../utils";
 export function HomePage() {
   const [methodology, setMethodology] = useState<Methodology | null>(null);
   const [sample, setSample] = useState<PublicReportSummary | null>(null);
+  // The check before starting spans the page under the lead, not the form column.
+  const [previewSlot, setPreviewSlot] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -31,9 +34,10 @@ export function HomePage() {
       <section className="hs-home-lead" aria-labelledby="home-title">
         <div className="hs-home-intro">
           <h1 id="home-title" className="hs-home-title">유튜브 댓글,<br />한 줄씩 읽고<br />근거를 답니다</h1>
-          <AnalysisForm />
+          <AnalysisForm previewSlot={previewSlot} />
         </div>
         <CommentLines />
+        <div ref={setPreviewSlot} className="hs-home-preview" />
       </section>
       <SampleLine methodology={methodology} />
       <section className="hs-home-close">
@@ -58,7 +62,7 @@ function onTrial(session: AuthSession | null | undefined) {
   return Boolean(session && !session.api_keys_registered.anthropic && session.trial?.enabled);
 }
 
-function AnalysisForm() {
+function AnalysisForm({ previewSlot }: { previewSlot: HTMLElement | null }) {
   const navigate = useNavigate();
   const { session, signIn, refresh } = useSession();
   const [input, setInput] = useState("");
@@ -155,7 +159,10 @@ function AnalysisForm() {
         </button>
       </div>
       {error && <p id="video-url-error" className="hs-analyze-error" role="alert">{error}</p>}
-      {preview && <PreviewCard preview={preview} tier={tiers.find((item) => item.key === tier)} starting={busy === "start"} onStart={() => void start()} onCancel={() => setPreview(null)} />}
+      {preview && (() => {
+        const card = <PreviewCard preview={preview} tier={tiers.find((item) => item.key === tier)} starting={busy === "start"} onStart={() => void start()} onCancel={() => setPreview(null)} />;
+        return previewSlot ? createPortal(card, previewSlot) : card;
+      })()}
       {!preview && session === null && (
         <p className="hs-home-note"><strong className="hs-analyze-price">Google 로그인만 하면 무료로 2번 분석할 수 있습니다.</strong> 키 등록은 필요 없습니다.</p>
       )}
@@ -185,10 +192,12 @@ function TrialNote({ trial }: { trial: NonNullable<AuthSession["trial"]> }) {
 /** The check before starting: which video, how many comments, how long, and who pays. */
 function PreviewCard({ preview, tier, starting, onStart, onCancel }: { preview: AnalysisPreview; tier?: AnalysisTier; starting: boolean; onStart: () => void; onCancel: () => void }) {
   const { video, planned_comments: planned } = preview;
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }, [preview]);
   const capped = preview.funding === "trial" && video.comment_count != null && planned != null && video.comment_count > planned;
   const price = preview.funding === "own_key" && tier?.usd_per_1000_comments != null && planned ? `약 $${((planned / 1000) * tier.usd_per_1000_comments).toFixed(2)}` : null;
   return (
-    <section className="hs-preview" aria-label="분석 전 확인">
+    <section ref={ref} className="hs-preview" aria-label="분석 전 확인">
       {video.thumbnail_url && <img src={video.thumbnail_url} alt="" className="hs-preview-thumb" />}
       <div className="hs-preview-body">
         <p className="hs-preview-title">{video.title ?? video.id}</p>
@@ -209,6 +218,8 @@ function PreviewCard({ preview, tier, starting, onStart, onCancel }: { preview: 
           )}
           {preview.funding === "own_key" && <li>등록한 Anthropic 키로 청구됩니다{price ? ` · ${price}` : ""}.</li>}
         </ul>
+      </div>
+      <div className="hs-preview-side">
         {preview.blocked ? (
           <div className="hs-preview-actions">
             <p className="hs-analyze-error" role="alert">{preview.blocked.message}</p>
