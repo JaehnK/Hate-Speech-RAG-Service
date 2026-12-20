@@ -431,12 +431,17 @@ body {
 .hs-analyze-go:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 6px; }
 .hs-analyze-go:disabled { color: var(--color-text-secondary); cursor: not-allowed; }
 .hs-analyze-error { margin: 0; color: var(--color-text-error); font-size: 15px; }
-.hs-preview { margin-top: 16px; padding: 20px; display: flex; flex-wrap: wrap; gap: 20px; background: var(--color-background-muted); box-shadow: var(--hs-shadow-well); }
-.hs-preview-thumb { flex: none; width: 200px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
-.hs-preview-body { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.hs-home-preview { flex: 1 1 100%; min-width: 0; }
+.hs-home-preview:empty { display: none; }
+/* Once the drawing wraps under the form, keep the card right under the form. */
+@media (max-width: 1000px) { .hs-home-preview { order: 1; } .hs-home-lead > .hs-lines { order: 2; } }
+.hs-preview { padding: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; background: var(--color-background-muted); box-shadow: var(--hs-shadow-well); }
+.hs-preview-thumb { flex: none; align-self: flex-start; width: 260px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.hs-preview-body { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .hs-preview-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.4; }
-.hs-preview-facts { margin: 8px 0 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 4px; }
-.hs-preview-actions { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.hs-preview-facts { margin: 8px 0 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 2px; }
+.hs-preview-side { flex: 0 1 260px; min-width: 0; }
+.hs-preview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
 .hs-preview-actions .hs-analyze-error { flex-basis: 100%; }
 .hs-analyze-cost { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--spacing-2); }
 .hs-analyze-price { color: var(--color-text-primary); font-weight: 600; }
