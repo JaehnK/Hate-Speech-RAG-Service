@@ -310,7 +310,9 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
                 raise DomainError("REPORT_FORBIDDEN", "이 보고서의 export를 생성할 권한이 없습니다.", status_code=403)
         # Public samples are exportable anonymously; reuse the last file so anonymous traffic renders each format once.
         export = export_service.latest_succeeded(session, report, body.format) if report.is_public_sample else None
-        export = export or export_service.create(session, report, body.format)
+        # Downloads carry pseudonyms like every view; only the local single-user mode keeps real authors.
+        masked = settings.auth_configured or report.is_public_sample
+        export = export or export_service.create(session, report, body.format, masked)
         return {
             "export_id": str(export.id),
             "report_id": str(report.id),
@@ -362,23 +364,25 @@ def _report_access(
     settings: Settings,
     resolver: AuthResolver,
 ) -> tuple[ReportSnapshot, bool]:
-    """The report and whether its authors must be pseudonymized for this reader.
+    """The report and whether its authors must be pseudonymized for this reader (always, now).
 
-    Public samples are open to all and always masked. A shared report is open to anyone with
-    the link; only its owner sees real authors. Anything else is for the owner alone.
+    Public samples are open to all; a shared report is open to anyone with the link; anything else
+    is for the owner alone. Every reader, the owner included, sees pseudonyms, so a screenshot of
+    a report never puts a hate label next to a real account. Only the local single-user mode
+    (no sign-in configured) reads real authors.
     """
     report = _report(session, report_id)
     if report.is_public_sample:
         return report, True
     if not settings.auth_configured:
-        return report, False
+        return report, False  # local single-user mode: the operator reads their own data
     if report.is_shared:
-        user = resolver.optional(request, response, session)
-        return report, user is None or report.owner_user_id != user.id
+        resolver.optional(request, response, session)
+        return report, True
     user = resolver.required(request, response, session)
     if report.owner_user_id != user.id:
         raise DomainError("REPORT_FORBIDDEN", "이 보고서를 조회할 권한이 없습니다.", status_code=403)
-    return report, False
+    return report, True
 
 
 def _is_owner(session: Session, report: ReportSnapshot, request: Request, response: Response, settings: Settings, resolver: AuthResolver) -> bool:

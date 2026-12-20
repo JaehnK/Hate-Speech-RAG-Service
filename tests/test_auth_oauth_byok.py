@@ -10,7 +10,7 @@ from app.auth.google_oauth import GoogleIdentity
 from app.auth.services import token_hash
 from app.core.config import Settings
 from app.db.base import Base
-from app.db.models import User, UserApiKey, UserSession
+from app.db.models import CommentSnapshot, User, UserApiKey, UserSession
 from app.jobs.worker import JobWorker
 from app.main import create_app
 from tests.test_reporting_operations import _seed_report
@@ -182,8 +182,12 @@ async def test_shared_report_opens_by_link_with_authors_masked(tmp_path) -> None
             assert seen.json()["can_manage"] is False and seen.json()["is_shared"] is True
             comments = (await visitor.get(f"{report_path}/comments")).json()["items"]
             owner_comments = (await owner.get(f"{report_path}/comments")).json()["items"]
-            assert comments and any(c["author_channel_id"] for c in owner_comments)
-            assert {c["author_channel_id"] for c in comments}.isdisjoint({c["author_channel_id"] for c in owner_comments if c["author_channel_id"]})
+            with app.state.session_factory() as session:
+                real = {value for value in session.scalars(select(CommentSnapshot.author_channel_id)) if value}
+            # Nobody sees real channel IDs, the owner included; both readers get the same pseudonyms.
+            assert comments and real
+            assert {c["author_channel_id"] for c in comments + owner_comments}.isdisjoint(real)
+            assert [c["author_channel_id"] for c in comments] == [c["author_channel_id"] for c in owner_comments]
             assert (await visitor.post(f"{report_path}/exports", json={"format": "html"}, headers=headers)).status_code == 401
             assert (await visitor.get("/api/reports/public")).json()["items"] == []  # shared is not listed
 

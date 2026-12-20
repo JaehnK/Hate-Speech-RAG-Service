@@ -18,14 +18,14 @@ class ExportService:
         # Exports rendered by an older deploy may use outdated templates, so only reuse files from this process.
         self.started_at = utcnow()
 
-    def create(self, session: Session, report: ReportSnapshot, format: str) -> ReportExport:
+    def create(self, session: Session, report: ReportSnapshot, format: str, masked: bool | None = None) -> ReportExport:
         if format not in {"html", "xlsx"}:
             raise DomainError("UNSUPPORTED_EXPORT_FORMAT", "지원하지 않는 export 형식입니다.", status_code=400)
         export = ReportExport(report_snapshot_id=report.id, format=format, status="running")
         session.add(export)
         session.flush()
         try:
-            content = self.html.render(session, report).encode("utf-8") if format == "html" else self.excel.render(session, report)
+            content = self.html.render(session, report, masked).encode("utf-8") if format == "html" else self.excel.render(session, report, masked)
             export.status = "succeeded"
             export.file_blob = content
             export.file_size_bytes = len(content)

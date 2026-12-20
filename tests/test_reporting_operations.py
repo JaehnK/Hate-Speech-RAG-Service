@@ -273,7 +273,9 @@ async def test_public_sample_hides_authors_and_comment_ids(tmp_path) -> None:
         assert not any("@Parent" in cell or "outsider_99" in cell for cell in cells)
         report.is_public_sample = False
         workbook = load_workbook(BytesIO(ExcelExporter(Pseudonymizer("k")).render(session, report)))
-        assert "parent" in {str(cell.value) for cell in workbook["comment_analysis"]["A"]}  # owners keep real IDs
+        assert "parent" not in {str(cell.value) for cell in workbook["comment_analysis"]["A"]}  # owners' downloads are masked too
+        workbook = load_workbook(BytesIO(ExcelExporter(Pseudonymizer("k")).render(session, report, masked=False)))
+        assert "parent" in {str(cell.value) for cell in workbook["comment_analysis"]["A"]}  # local single-user mode keeps real IDs
 
 
 def test_public_sample_does_not_reuse_exports_from_previous_deploy(tmp_path) -> None:
