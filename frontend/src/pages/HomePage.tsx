@@ -307,7 +307,6 @@ const LINES: ReadonlyArray<readonly [Verdict, number]> = [
   ["insult", 373.8], ["group", 212.8], ["none", 460], ["group", 299], ["group", 460], ["none", 230],
   ["group", 172.5], ["none", 460], ["none", 149.5], ["insult", 322], ["group", 460], ["none", 40.2],
 ];
-const FEATURED = 15; // the line quoted below
 const STEP_MS = 160;
 const HOLD_STEPS = 12; // how long the finished drawing stays before it starts over
 
@@ -338,10 +337,6 @@ function CommentLines() {
           const painted = verdict === "none" || index < shown;
           return <path key={index} className={`hs-line ${painted ? `is-${verdict}` : "is-pending"}`} d={`M0 ${y}h${length}`} />;
         })}
-        <g className="hs-lines-pointer" aria-hidden="true">
-          <path d={`M${LINES[FEATURED][1] + 6} ${7.5 + FEATURED * 15}H218`} />
-          <text x="225" y={12.5 + FEATURED * 15}>아래에 펼친 댓글</text>
-        </g>
       </svg>
       <figcaption>
         <div className="hs-lines-controls">
