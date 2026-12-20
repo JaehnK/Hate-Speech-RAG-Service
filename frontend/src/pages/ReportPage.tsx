@@ -34,6 +34,8 @@ export function ReportPage() {
   const [exporting, setExporting] = useState<string | null>(null);
   const [pick, setPick] = useState<Pick>(null);
   const [filter, setFilter] = useState<ActiveFilter>(null);
+  // Owner only, this screen only: real authors instead of pseudonyms. Off on every visit.
+  const [reveal, setReveal] = useState(false);
   const videoTitle = report?.video.title ?? report?.title;
 
   useEffect(() => {
@@ -47,16 +49,28 @@ export function ReportPage() {
     setError(null);
     setPick(null);
     setFilter(null);
+    setReveal(false);
     void getReport(reportId).then((value) => { if (active) setReport(value); }).catch((cause) => { if (active) setError(errorMessage(cause)); });
     void getCommentLines(reportId).then((value) => { if (active) setLines(value); }).catch(() => undefined);
     return () => { active = false; };
   }, [reportId]);
 
+  async function toggleReveal(next: boolean) {
+    setReveal(next);
+    // Author filters hold the old names' keys, which mean nothing after the switch.
+    if (filter?.kind === "author") setFilter(null);
+    try {
+      setReport(await getReport(reportId, next));
+    } catch (cause) {
+      setError(errorMessage(cause));
+    }
+  }
+
   async function exportReport(format: "html" | "xlsx") {
     setExporting(format);
     setExportError(null);
     try {
-      const created = await createExport(reportId, format);
+      const created = await createExport(reportId, format, reveal);
       const result = await getExport(created.export_id);
       if (!result.download_url) throw new Error("내보내기 파일이 아직 준비되지 않았습니다. 잠시 후 다시 시도해주세요.");
       window.location.assign(result.download_url);
@@ -93,6 +107,11 @@ export function ReportPage() {
       {report.can_manage && !report.is_public_sample && (
         <div className="hs-report-manage">
           <ShareControl reportId={reportId} isShared={Boolean(report.is_shared)} onChange={(isShared) => setReport({ ...report, is_shared: isShared })} />
+          <label className="hs-analyze-option hs-switch">
+            <input type="checkbox" role="switch" checked={reveal} onChange={(event) => void toggleReveal(event.target.checked)} />
+            <span className="hs-switch-track" aria-hidden="true" />
+            <span>작성자 실명 보기<span className="hs-switch-hint"> · {reveal ? "나에게만 실제 아이디가 보입니다. 캡처하거나 내려받기 전에 꺼 주세요" : "끄면 나에게도 가명으로 보입니다. 공유 링크로 보는 사람은 항상 가명입니다"}</span></span>
+          </label>
           <DeleteControl reportId={reportId} />
         </div>
       )}
@@ -108,10 +127,11 @@ export function ReportPage() {
         report={report}
         pick={pick}
         filter={filter}
+        reveal={reveal}
         onClear={() => { setPick(null); setFilter(null); }}
       />
       <ScriptSection reportId={reportId} report={report} />
-      <NetworkSection reportId={reportId} onShowAuthor={showAuthor} />
+      <NetworkSection reportId={reportId} reveal={reveal} onShowAuthor={showAuthor} />
       {report.is_public_sample && <p className="hs-home-note hs-report-foot">공개 샘플은 작성자를 실제 계정과 연결되지 않는 가명으로 보여줍니다. 본문 속 @아이디도 같은 방식으로 바꿨습니다.</p>}
       {!report.is_public_sample && report.is_shared && report.can_manage === false && <p className="hs-home-note hs-report-foot">공유 링크로 보는 보고서는 작성자를 실제 계정과 연결되지 않는 가명으로 보여줍니다. 본문 속 @아이디도 같은 방식으로 바꿨습니다.</p>}
       <FeedbackBox reportId={reportId} />
@@ -532,7 +552,7 @@ function Strip({ lines, pick }: { lines: CommentLines; pick: Pick }) {
 
 /* ---------- Comments and their grounds ---------- */
 
-function CommentsSection({ reportId, report, pick, filter, onClear }: { reportId: string; report: Report; pick: Pick; filter: ActiveFilter; onClear: () => void }) {
+function CommentsSection({ reportId, report, pick, filter, reveal, onClear }: { reportId: string; report: Report; pick: Pick; filter: ActiveFilter; reveal: boolean; onClear: () => void }) {
   const [items, setItems] = useState<ReportComment[]>([]);
   const [page, setPage] = useState<ReportCommentPage | null>(null);
   const [loading, setLoading] = useState(true);
@@ -543,7 +563,7 @@ function CommentsSection({ reportId, report, pick, filter, onClear }: { reportId
   const filters: CommentFilters = filter?.kind === "category" ? { category: filter.value }
     : filter?.kind === "author" ? { authorChannelId: filter.value }
     : pick === "group" ? { scope: "group" } : pick === "insult" ? { scope: "individual" } : {};
-  const key = `${pick}|${filter?.kind}|${filter?.value}`;
+  const key = `${pick}|${filter?.kind}|${filter?.value}|${reveal}`;
 
   useEffect(() => {
     let active = true;
@@ -555,7 +575,7 @@ function CommentsSection({ reportId, report, pick, filter, onClear }: { reportId
     if (listRef.current) listRef.current.scrollTop = 0;
     if (pick === "none" && !filter) { setLoading(false); return () => { active = false; }; }
     setLoading(true);
-    void getHateComments(reportId, 0, filters, PAGE)
+    void getHateComments(reportId, 0, filters, PAGE, reveal)
       .then((next) => { if (active) { setItems(next.items); setPage(next); } })
       .catch((cause) => { if (active) setError(errorMessage(cause)); })
       .finally(() => { if (active) setLoading(false); });
@@ -567,7 +587,7 @@ function CommentsSection({ reportId, report, pick, filter, onClear }: { reportId
     if (loading || page?.next_cursor == null || !page.has_more) return;
     setLoading(true);
     try {
-      const next = await getHateComments(reportId, page.next_cursor, filters, PAGE);
+      const next = await getHateComments(reportId, page.next_cursor, filters, PAGE, reveal);
       setItems((current) => [...current, ...next.items]);
       setPage(next);
     } catch (cause) {
@@ -764,7 +784,7 @@ function ScriptRow({ segment }: { segment: ReportScriptSegment }) {
 
 /* ---------- Replies ---------- */
 
-function NetworkSection({ reportId, onShowAuthor }: { reportId: string; onShowAuthor: (authorKey: string, label: string) => void }) {
+function NetworkSection({ reportId, reveal, onShowAuthor }: { reportId: string; reveal: boolean; onShowAuthor: (authorKey: string, label: string) => void }) {
   const [network, setNetwork] = useState<CommentNetwork | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -772,9 +792,9 @@ function NetworkSection({ reportId, onShowAuthor }: { reportId: string; onShowAu
     let active = true;
     setNetwork(null);
     setError(null);
-    void getReportNetwork(reportId).then((value) => { if (active) setNetwork(value); }).catch((cause) => { if (active) setError(errorMessage(cause)); });
+    void getReportNetwork(reportId, reveal).then((value) => { if (active) setNetwork(value); }).catch((cause) => { if (active) setError(errorMessage(cause)); });
     return () => { active = false; };
-  }, [reportId]);
+  }, [reportId, reveal]);
 
   return (
     <section className="hs-report-section" aria-labelledby="network-title">
