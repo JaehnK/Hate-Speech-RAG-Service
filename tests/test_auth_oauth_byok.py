@@ -188,6 +188,16 @@ async def test_shared_report_opens_by_link_with_authors_masked(tmp_path) -> None
             assert comments and real
             assert {c["author_channel_id"] for c in comments + owner_comments}.isdisjoint(real)
             assert [c["author_channel_id"] for c in comments] == [c["author_channel_id"] for c in owner_comments]
+            # Only the owner can ask for real authors; a visitor asking gets pseudonyms all the same.
+            revealed = (await owner.get(f"{report_path}/comments", params={"reveal": "true"})).json()["items"]
+            assert {c["author_channel_id"] for c in revealed if c["author_channel_id"]} <= real
+            assert (await owner.get(report_path, params={"reveal": "true"})).json()["authors_revealed"] is True
+            assert (await owner.get(report_path)).json()["authors_revealed"] is False
+            peeked = (await visitor.get(f"{report_path}/comments", params={"reveal": "true"})).json()["items"]
+            assert {c["author_channel_id"] for c in peeked}.isdisjoint(real)
+            assert (await visitor.get(report_path, params={"reveal": "true"})).json()["authors_revealed"] is False
+            nodes = (await visitor.get(f"{report_path}/network", params={"reveal": "true"})).json()["nodes"]
+            assert {n["node_key"] for n in nodes}.isdisjoint(real)
             assert (await visitor.post(f"{report_path}/exports", json={"format": "html"}, headers=headers)).status_code == 401
             assert (await visitor.get("/api/reports/public")).json()["items"] == []  # shared is not listed
 

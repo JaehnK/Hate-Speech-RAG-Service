@@ -46,6 +46,7 @@ class SharingRequest(BaseModel):
 
 class ExportRequest(BaseModel):
     format: str
+    reveal: bool = False  # owner only: real authors in the file
 
 
 def build_reports_router(get_session: Callable[[], Iterator[Session]], settings: Settings) -> APIRouter:
@@ -101,8 +102,8 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
         return {"report_id": str(report.id), "is_shared": report.is_shared}
 
     @router.get("/{report_id}")
-    def get_report(report_id: UUID, request: Request, response: Response, session: SessionDependency) -> dict[str, Any]:
-        report, masked = _report_access(session, report_id, request, response, settings, resolver)
+    def get_report(report_id: UUID, request: Request, response: Response, session: SessionDependency, reveal: bool = False) -> dict[str, Any]:
+        report, masked = _report_access(session, report_id, request, response, settings, resolver, reveal)
         return {
             "report_id": str(report.id),
             "analysis_run_id": str(report.analysis_run_id),
@@ -112,6 +113,7 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
             "is_public_sample": report.is_public_sample,
             "is_shared": report.is_shared,
             "can_manage": _is_owner(session, report, request, response, settings, resolver),
+            "authors_revealed": not masked,
             **_without_overview(pseudonymizer.report_payload(report.payload, _mentions(session, report, pseudonymizer)) if masked else report.payload),
             "links": {
                 "comments": f"/api/reports/{report.id}/comments",
@@ -165,8 +167,9 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
         author_channel_id: str | None = None,
         scope: Literal["group", "individual"] | None = None,
         sort: Literal["collected_at", "like_count"] = "collected_at",
+        reveal: bool = False,
     ) -> dict[str, Any]:
-        report, masked = _report_access(session, report_id, request, response, settings, resolver)
+        report, masked = _report_access(session, report_id, request, response, settings, resolver, reveal)
         statement = (
             select(CommentSnapshot, CommentAnalysisResult)
             .join(CommentAnalysisResult, CommentAnalysisResult.comment_snapshot_id == CommentSnapshot.id)
@@ -261,8 +264,8 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
         return _page([_script_payload(*row) for row in page], cursor, limit, len(filtered))
 
     @router.get("/{report_id}/network")
-    def get_network(report_id: UUID, request: Request, response: Response, session: SessionDependency) -> dict[str, Any]:
-        report, masked = _report_access(session, report_id, request, response, settings, resolver)
+    def get_network(report_id: UUID, request: Request, response: Response, session: SessionDependency, reveal: bool = False) -> dict[str, Any]:
+        report, masked = _report_access(session, report_id, request, response, settings, resolver, reveal)
         network = session.scalar(select(CommentNetwork).where(CommentNetwork.analysis_run_id == report.analysis_run_id))
         if network is None:
             raise DomainError("NETWORK_NOT_FOUND", "댓글 네트워크가 없습니다.", status_code=404)
@@ -310,8 +313,9 @@ def build_reports_router(get_session: Callable[[], Iterator[Session]], settings:
                 raise DomainError("REPORT_FORBIDDEN", "이 보고서의 export를 생성할 권한이 없습니다.", status_code=403)
         # Public samples are exportable anonymously; reuse the last file so anonymous traffic renders each format once.
         export = export_service.latest_succeeded(session, report, body.format) if report.is_public_sample else None
-        # Downloads carry pseudonyms like every view; only the local single-user mode keeps real authors.
-        masked = settings.auth_configured or report.is_public_sample
+        # Downloads carry pseudonyms like every view unless the owner asks for real authors
+        # (the owner check is above); the local single-user mode keeps real authors.
+        masked = report.is_public_sample or (settings.auth_configured and not body.reveal)
         export = export or export_service.create(session, report, body.format, masked)
         return {
             "export_id": str(export.id),
@@ -331,8 +335,8 @@ def build_report_pages_router(get_session: Callable[[], Iterator[Session]], sett
     resolver = AuthResolver(settings)
 
     @router.get("/reports/{report_id}", response_class=HTMLResponse)
-    def report_page(report_id: UUID, request: Request, response: Response, session: SessionDependency) -> str:
-        report, masked = _report_access(session, report_id, request, response, settings, resolver)
+    def report_page(report_id: UUID, request: Request, response: Response, session: SessionDependency, reveal: bool = False) -> str:
+        report, masked = _report_access(session, report_id, request, response, settings, resolver, reveal)
         return renderer.render(session, report, masked)
 
     return router
@@ -363,26 +367,27 @@ def _report_access(
     response: Response,
     settings: Settings,
     resolver: AuthResolver,
+    reveal: bool = False,
 ) -> tuple[ReportSnapshot, bool]:
-    """The report and whether its authors must be pseudonymized for this reader (always, now).
+    """The report and whether its authors must be pseudonymized for this reader.
 
     Public samples are open to all; a shared report is open to anyone with the link; anything else
-    is for the owner alone. Every reader, the owner included, sees pseudonyms, so a screenshot of
-    a report never puts a hate label next to a real account. Only the local single-user mode
-    (no sign-in configured) reads real authors.
+    is for the owner alone. Authors are pseudonymized by default for every reader, so a screenshot
+    never puts a hate label next to a real account. Only the owner can ask for real authors
+    (reveal), and never on a public sample. The local single-user mode always reads real authors.
     """
     report = _report(session, report_id)
     if report.is_public_sample:
         return report, True
     if not settings.auth_configured:
-        return report, False  # local single-user mode: the operator reads their own data
+        return report, False
     if report.is_shared:
-        resolver.optional(request, response, session)
-        return report, True
+        user = resolver.optional(request, response, session) if reveal else None
+        return report, not (user is not None and report.owner_user_id == user.id)
     user = resolver.required(request, response, session)
     if report.owner_user_id != user.id:
         raise DomainError("REPORT_FORBIDDEN", "이 보고서를 조회할 권한이 없습니다.", status_code=403)
-    return report, True
+    return report, not reveal
 
 
 def _is_owner(session: Session, report: ReportSnapshot, request: Request, response: Response, settings: Settings, resolver: AuthResolver) -> bool:

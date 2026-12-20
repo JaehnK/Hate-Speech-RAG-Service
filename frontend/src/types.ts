@@ -111,6 +111,8 @@ export interface Report {
   is_shared?: boolean;
   /** The reader owns the report (may download it and change sharing). */
   can_manage?: boolean;
+  /** True when this response carries real authors (owner asked for them). */
+  authors_revealed?: boolean;
 }
 
 /** The report's overview, written once by Claude in the "social media PhD" persona. */

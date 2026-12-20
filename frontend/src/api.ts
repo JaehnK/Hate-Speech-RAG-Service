@@ -90,12 +90,15 @@ export function getJob(jobId: string): Promise<Job> {
   return request(`/api/analysis-jobs/${encodeURIComponent(jobId)}`);
 }
 
-export function getReport(reportId: string): Promise<Report> {
-  return request(`/api/reports/${encodeURIComponent(reportId)}`);
+/** `reveal` asks for real authors; the server honours it for the report owner only. */
+const revealQuery = (reveal: boolean) => (reveal ? "?reveal=true" : "");
+
+export function getReport(reportId: string, reveal = false): Promise<Report> {
+  return request(`/api/reports/${encodeURIComponent(reportId)}${revealQuery(reveal)}`);
 }
 
-export function getReportNetwork(reportId: string): Promise<CommentNetwork> {
-  return request(`/api/reports/${encodeURIComponent(reportId)}/network`);
+export function getReportNetwork(reportId: string, reveal = false): Promise<CommentNetwork> {
+  return request(`/api/reports/${encodeURIComponent(reportId)}/network${revealQuery(reveal)}`);
 }
 
 export interface CommentFilters {
@@ -119,7 +122,7 @@ export function getCommentLines(reportId: string): Promise<CommentLines> {
   return request(`/api/reports/${encodeURIComponent(reportId)}/comment-lines`);
 }
 
-export function getHateComments(reportId: string, cursor = 0, filters: CommentFilters = {}, limit = 200): Promise<ReportCommentPage> {
+export function getHateComments(reportId: string, cursor = 0, filters: CommentFilters = {}, limit = 200, reveal = false): Promise<ReportCommentPage> {
   const query = new URLSearchParams({
     status: "succeeded",
     sort: "like_count",
@@ -132,6 +135,7 @@ export function getHateComments(reportId: string, cursor = 0, filters: CommentFi
   if (filters.category) query.set("category", filters.category);
   if (filters.authorChannelId) query.set("author_channel_id", filters.authorChannelId);
   if (filters.scope) query.set("scope", filters.scope);
+  if (reveal) query.set("reveal", "true");
   return request(`/api/reports/${encodeURIComponent(reportId)}/comments?${query}`);
 }
 
@@ -151,10 +155,10 @@ export function setReportSharing(reportId: string, isShared: boolean): Promise<{
   });
 }
 
-export function createExport(reportId: string, format: "html" | "xlsx"): Promise<ExportStatus> {
+export function createExport(reportId: string, format: "html" | "xlsx", reveal = false): Promise<ExportStatus> {
   return request(`/api/reports/${encodeURIComponent(reportId)}/exports`, {
     method: "POST",
-    body: JSON.stringify({ format }),
+    body: JSON.stringify({ format, reveal }),
   });
 }
 
