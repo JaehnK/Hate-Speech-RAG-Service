@@ -130,7 +130,7 @@ body {
   flex-direction: column;
   gap: var(--spacing-6);
   /* Keep the elevated surface full-height on short pages. */
-  min-height: calc(100dvh - 72px);
+  min-height: calc(100dvh - 72px - 64px); /* minus the header and the footer */
 }
 
 .hs-page--narrow { max-width: 760px; }
@@ -671,3 +671,12 @@ body {
 .hs-feedback textarea:focus-visible { outline: 3px solid var(--color-text-primary); outline-offset: 3px; }
 .hs-feedback-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
 .hs-feedback-actions .hs-textlink { font-weight: 600; }
+
+/* ---------- Site footer: small, under every page ---------- */
+.hs-footer { width: 100%; max-width: var(--hs-page-width); margin: 0 auto; padding: var(--spacing-8) var(--hs-gutter) var(--spacing-6); display: flex; flex-wrap: wrap; gap: var(--spacing-2) var(--spacing-5); font-size: 13px; color: var(--color-text-secondary); }
+.hs-footer a { color: inherit; text-underline-offset: 3px; }
+.hs-footer a:hover { color: var(--color-text-primary); }
+.hs-privacy .hs-list a { color: inherit; }
+/* Static text in the built HTML for crawlers; shown only until the app starts. */
+.hs-prerender { max-width: 760px; margin: 0 auto; padding: 64px 24px; color: var(--color-text-secondary); line-height: 1.7; }
+.hs-prerender h1 { font-size: 28px; color: var(--color-text-primary); }

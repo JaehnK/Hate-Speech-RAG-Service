@@ -16,6 +16,7 @@ const HistoryPage = lazy(() => import("./pages/HistoryPage").then((m) => ({ defa
 const JobPage = lazy(() => import("./pages/JobPage").then((m) => ({ default: m.JobPage })));
 const ReportPage = lazy(() => import("./pages/ReportPage").then((m) => ({ default: m.ReportPage })));
 const MethodologyPage = lazy(() => import("./pages/MethodologyPage").then((m) => ({ default: m.MethodologyPage })));
+const PrivacyPage = lazy(() => import("./pages/PrivacyPage").then((m) => ({ default: m.PrivacyPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 
 const page = (node: ReactNode) => <Suspense fallback={<LoadingState label="화면을 불러오는 중입니다" />}>{node}</Suspense>;
@@ -36,6 +37,7 @@ export function AppRoutes() {
         <Route path="/rag-methodology" element={page(<MethodologyPage />)} />
         <Route path="/settings" element={<RequireSession>{page(<SettingsPage />)}</RequireSession>} />
         <Route path="/samples" element={<SamplesPage />} />
+        <Route path="/privacy" element={page(<PrivacyPage />)} />
         <Route path="/analyze" element={<Navigate to="/" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
