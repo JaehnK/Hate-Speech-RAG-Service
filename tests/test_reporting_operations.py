@@ -54,12 +54,13 @@ def test_network_report_html_and_excel_builders(tmp_path) -> None:
         assert report.payload["analysis_config"]["retriever_config"]["example_min_similarity"] == 0.4
         session.scalar(select(CommentSnapshot).where(CommentSnapshot.youtube_comment_id == "reply")).text_original = "<script>alert(1)</script>"
         rendered = HtmlReportRenderer().render(session, report)
-        for heading in ("카테고리 분포", "전체 혐오·모욕 댓글", "혐오표현 (집단 대상)", "자막 RAG 분석", "댓글 네트워크 분석"):
+        for heading in ("많이 나온 유형", "많이 인용한 기준", "혐오·모욕으로 판정한 댓글", "집단 혐오", "영상 자막", "답글이 오간 구조"):
             assert heading in rendered
         assert "성별" in rendered and "targeted" in rendered
         assert "normal script" in rendered
         assert "<script>alert(1)</script>" not in rendered
         assert "&lt;script&gt;" in rendered
+        assert "HATESCOPE" in rendered and "가명으로 바꿨습니다" not in rendered  # no pseudonymizer, nothing masked
         workbook = load_workbook(BytesIO(ExcelExporter().render(session, report)))
         assert workbook.sheetnames == ["summary", "comment_analysis", "script_analysis", "network_nodes", "network_edges"]
         assert workbook["comment_analysis"].max_row == 3

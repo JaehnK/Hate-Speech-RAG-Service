@@ -8,11 +8,12 @@ from openpyxl import Workbook
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.analysis.citations import describe_citation
+from app.analysis.citations import describe_citation, describe_citations
 from app.analysis.taxonomy import CATEGORY_CARDS
 from app.reporting.builder import target_scope
 from app.reporting.network_metrics import NODE_METRIC_KEYS, network_overview, node_metrics
 from app.reporting.pseudonym import Pseudonymizer
+from app.db.models import utcnow
 from app.db.models import (
     CommentAnalysisResult,
     CommentNetwork,
@@ -78,6 +79,7 @@ class HtmlReportRenderer:
         self.environment.filters["scope_label"] = lambda result: SCOPE_LABELS[target_scope(result)]
 
     def render(self, session: Session, report: ReportSnapshot, masked: bool | None = None) -> str:
+        masked = True if masked is None else masked
         payload, comment_ref, _node_key, author_label, scrub = _public_view(self.pseudonymizer, report, session, masked)
         summary = payload.get("comment_analysis_summary") or {}
         collection = payload.get("collection_summary") or {}
@@ -109,6 +111,12 @@ class HtmlReportRenderer:
             group_ratio=_percent(summary.get("group_hate_count") or 0, total),
             insult_ratio=_percent(summary.get("insult_count") or 0, total),
             categories=[(name, count, _percent(count, total)) for name, count in categories],
+            types=_types(categories),
+            none_count=max(0, total - ((summary.get("group_hate_count") or 0) + (summary.get("insult_count") or 0) if "group_hate_count" in summary else (summary.get("hate_speech_count") or 0))),
+            cited=_cited(hate_comments),
+            overview=_overview(report),
+            masked=masked and self.pseudonymizer is not None,
+            generated_at=utcnow(),
             hate_comments=hate_comments,
             script_summary=payload.get("script_analysis_summary") or {},
             script_segments=script_segments,
@@ -121,6 +129,39 @@ class HtmlReportRenderer:
 
 
 SCOPE_LABELS = {"group": "집단 혐오", "individual": "모욕·욕설", "none": "정상"}
+TYPE_TONES = ("t1", "t2", "t3", "t4", "t5")
+
+
+def _types(categories: list[tuple[str, int]]) -> list[dict]:
+    """The top five types with the web report's tones; the rest folded into one row.
+
+    A comment can carry several types, so shares are of all type labels, as on the web report."""
+    hate_total = sum(count for _, count in categories)
+    rows = [{"code": name, "count": count, "pct": _percent(count, hate_total), "tone": tone} for (name, count), tone in zip(categories, TYPE_TONES)]
+    rest = categories[len(TYPE_TONES):]
+    if rest:
+        count = sum(count for _, count in rest)
+        rows.append({"code": None, "label": f"기타 {len(rest)}개 유형", "count": count, "pct": _percent(count, hate_total), "tone": "rest"})
+    return rows
+
+
+def _cited(hate_comments) -> list[tuple[str, int]]:
+    """Outside sources the hate judgements cited most, counted once per comment (as on the web)."""
+    cited: dict[str, int] = {}
+    for _comment, result in hate_comments:
+        for name in {
+            c["short_title"]
+            for c in describe_citations(result.definition_docs_used)
+            if c.get("short_title") and c.get("source_type") not in (None, "internal_taxonomy")
+        }:
+            cited[name] = cited.get(name, 0) + 1
+    return sorted(cited.items(), key=lambda item: (-item[1], item[0]))[:6]
+
+
+def _overview(report: ReportSnapshot) -> dict | None:
+    """The stored AI overview, if one was written; it is stored with pseudonyms already."""
+    stored = (report.payload or {}).get("overview")
+    return stored if isinstance(stored, dict) and stored.get("status") == "ready" and stored.get("headline") else None
 
 
 def category_label(category: str) -> str:

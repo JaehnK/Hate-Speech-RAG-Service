@@ -14,7 +14,7 @@ const dist = join(root, "dist");
 const template = readFileSync(join(dist, "index.html"), "utf8");
 const escape = (value) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-function page(path, { title, description }) {
+function page(path, { title, description, body }) {
   const url = `${SITE_ORIGIN}${path}`;
   const swaps = [
     [/<title>[^<]*<\/title>/, `<title>${escape(title)}</title>`],
@@ -25,6 +25,8 @@ function page(path, { title, description }) {
     [/(<meta property="og:description" content=")[^"]*/, `$1${escape(description)}`],
     [/(<meta name="twitter:title" content=")[^"]*/, `$1${escape(title)}`],
     [/(<meta name="twitter:description" content=")[^"]*/, `$1${escape(description)}`],
+    // Text for crawlers that skip JavaScript; React replaces #root's content when it starts.
+    [/<div id="root"><\/div>/, `<div id="root">${body ? `<main class="hs-prerender">${body}</main>` : ""}</div>`],
   ];
   return swaps.reduce((html, [pattern, value]) => {
     if (!pattern.test(html)) throw new Error(`index.html has no match for ${pattern}`);
@@ -32,10 +34,10 @@ function page(path, { title, description }) {
   }, template);
 }
 
-writeFileSync(join(dist, "index.html"), page("/", ROUTES["/"]));
+// index.html is the fallback for every route, so it keeps the home metadata but no page text.
+writeFileSync(join(dist, "index.html"), page("/", { ...ROUTES["/"], body: undefined }));
 for (const [path, meta] of Object.entries(ROUTES)) {
-  if (path === "/") continue;
-  const file = join(dist, "_pages", `${path}.html`);
+  const file = join(dist, "_pages", path === "/" ? "index.html" : `${path}.html`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, page(path, meta));
 }

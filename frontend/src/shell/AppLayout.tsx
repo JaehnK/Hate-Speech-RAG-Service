@@ -19,6 +19,10 @@ export function AppLayout() {
   return (
     <AppShell variant="wash" height="auto" topNav={<Header />}>
       <Outlet />
+      <footer className="hs-footer">
+        <span>© HATESCOPE</span>
+        <Link to="/privacy">개인정보처리방침</Link>
+      </footer>
     </AppShell>
   );
 }
