@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { PageHeader } from "../ui/common";
 
 /** Where people send privacy requests. Empty: only the in-app feedback box is offered. */
-const CONTACT_EMAIL = "";
+const CONTACT_EMAIL = "hatescope@jaehunk.com";
 const EFFECTIVE_DATE = "2026년 12월 21일";
 
 function Part({ title, children }: { title: string; children: ReactNode }) {

@@ -46,6 +46,7 @@ ${NAV}`,
     description: "HATESCOPE가 모으는 정보, 쓰는 목적, 보관 기간, 처리를 맡기는 곳과 이용자의 권리를 설명합니다.",
     body: `<h1>개인정보처리방침</h1>
 <p>HATESCOPE가 모으는 정보(Google 로그인 정보, 분석 기록), 쓰는 목적, 보관 기간, 처리를 맡기는 곳(Google Cloud, Anthropic, Upstage, YouTube API 서비스)과 이용자의 권리를 설명합니다.</p>
+<p>문의: hatescope@jaehunk.com</p>
 ${NAV}`,
   },
   [`/reports/${SAMPLE_REPORT_ID}`]: {
