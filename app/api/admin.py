@@ -12,7 +12,7 @@ from app.analysis.taxonomy import DEFAULT_DEFINITION_CORPUS_VERSION
 from app.analysis.collections import AUTHORITATIVE_COLLECTION_NAME, EXAMPLE_COLLECTION_NAME, TAXONOMY_COLLECTION_NAME
 from app.core.config import Settings
 from app.core.errors import DomainError
-from app import trial
+from app import trial, visits
 from app.db.models import AnalysisJob, ApiQuotaEvent, Feedback, OperationLog, ReportExport, ReportSnapshot, User, UserApiKey
 from app.db.repositories import AnalysisJobRepository
 
@@ -61,6 +61,11 @@ def build_admin_router(get_session: Callable[[], Iterator[Session]], settings: S
             "feedback": count(select(func.count()).select_from(Feedback)),
             "trial": trial.stats(session, settings),
         }
+
+    @router.get("/funnel")
+    def funnel(session: SessionDependency, days: int = Query(default=30, ge=1, le=365)) -> dict[str, Any]:
+        """Visitors → previewers → signups → analyses, per KST day (visits counted without cookies)."""
+        return visits.funnel(session, days)
 
     @router.get("/feedback")
     def list_feedback(session: SessionDependency, limit: int = Query(100, ge=1, le=500)) -> dict[str, Any]:

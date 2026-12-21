@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable, Iterator
 from typing import Annotated, Any
 from uuid import UUID
@@ -6,7 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app import trial
+from app import trial, visits
 from app.analysis.analysis_tiers import DEFAULT_TIER, available_tiers, default_tier, resolve_tier
 from app.auth.http import AuthResolver, require_csrf
 from app.auth.services import require_valid_api_keys
@@ -40,6 +41,10 @@ def build_jobs_router(get_session: Callable[[], Iterator[Session]], settings: Se
         """What starting this analysis would mean: the video, how many comments, who pays, how long."""
         user = resolver.required(request, response, session) if settings.auth_configured else None
         video_id = extract_video_id(input_value)
+        try:
+            visits.record(session, request, "preview")
+        except Exception:  # noqa: BLE001 - counting must not break the preview
+            logging.getLogger(__name__).exception("preview_record_failed")
         lookup = getattr(request.app.state, "video_lookup", None) or YouTubeApiClient(settings.youtube_api_key).get_video
         video = lookup(video_id)
         snippet, stats = video.get("snippet", {}), video.get("statistics", {})
