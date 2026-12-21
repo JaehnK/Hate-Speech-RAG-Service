@@ -37,6 +37,11 @@ export async function getAuthSession(): Promise<AuthSession | null> {
   }
 }
 
+/** Counts this page load once a day on the server, without a cookie. Never throws. */
+export function recordVisit(path: string, source: string | null): void {
+  request<void>("/api/visits", { method: "POST", body: JSON.stringify({ path, source }) }).catch(() => undefined);
+}
+
 export function logout(): Promise<void> {
   return request<void>("/api/auth/logout", { method: "POST" });
 }

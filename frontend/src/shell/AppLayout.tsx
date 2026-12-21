@@ -7,15 +7,24 @@ import { TopNav, TopNavItem } from "@astryxdesign/core/TopNav";
 import { useEffect } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
+import { recordVisit } from "../api";
 import { titleFor } from "../seo";
 
 import { useSession } from "../session";
+
+let visitSent = false;
 
 export function AppLayout() {
   const { pathname } = useLocation();
   useEffect(() => {
     document.title = titleFor(pathname);
   }, [pathname]);
+  useEffect(() => {
+    if (visitSent) return; // once per page load; the server keeps one row per visitor a day
+    visitSent = true;
+    const params = new URLSearchParams(window.location.search);
+    recordVisit(window.location.pathname, params.get("utm_source") ?? params.get("ref") ?? (document.referrer || null));
+  }, []);
   return (
     <AppShell variant="wash" height="auto" topNav={<Header />}>
       <Outlet />
