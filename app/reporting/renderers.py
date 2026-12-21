@@ -112,7 +112,8 @@ class HtmlReportRenderer:
             insult_ratio=_percent(summary.get("insult_count") or 0, total),
             categories=[(name, count, _percent(count, total)) for name, count in categories],
             types=_types(categories),
-            none_count=max(0, total - ((summary.get("group_hate_count") or 0) + (summary.get("insult_count") or 0) if "group_hate_count" in summary else (summary.get("hate_speech_count") or 0))),
+            # Judged comments only: a comment that failed to be judged is not "혐오 아님".
+            none_count=max(0, (summary.get("succeeded") if summary.get("succeeded") is not None else total) - ((summary.get("group_hate_count") or 0) + (summary.get("insult_count") or 0) if "group_hate_count" in summary else (summary.get("hate_speech_count") or 0))),
             cited=_cited(hate_comments),
             overview=_overview(report),
             masked=masked and self.pseudonymizer is not None,
