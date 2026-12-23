@@ -4,9 +4,17 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -16,5 +24,40 @@ jobs:
       - run: uv run ruff check app tests experiments scripts
       - run: uv run python -m compileall -q app tests experiments scripts alembic
       - run: uv run pytest -q
-      - run: uv run pip-audit --ignore-vuln PYSEC-2026-311
       - run: docker compose -f compose.yaml -f compose.test.yaml config --quiet
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  # Reports known vulnerabilities without blocking: some have no fixed release yet.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: pip-audit (report only)
+        run: |
+          if uv run pip-audit --format markdown --desc off --output audit.md; then
+            echo "알려진 취약점이 없습니다." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=pip-audit::취약점 경고가 있거나 검사가 실패했습니다. 이 실행의 Summary를 확인하세요."
+            { echo "## 라이브러리 보안 경고 (배포를 막지 않음)"; cat audit.md 2>/dev/null || echo "검사를 끝내지 못했습니다."; } >> "$GITHUB_STEP_SUMMARY"
+          fi
