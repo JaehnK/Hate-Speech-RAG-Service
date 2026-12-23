@@ -5,7 +5,7 @@ import { PageHeader } from "../ui/common";
 
 /** Where people send privacy requests. Empty: only the in-app feedback box is offered. */
 const CONTACT_EMAIL = "hatescope@jaehunk.com";
-const EFFECTIVE_DATE = "2026년 12월 21일";
+const EFFECTIVE_DATE = "2026년 12월 23일";
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -69,6 +69,7 @@ export function PrivacyPage() {
           <li><strong>Google Cloud (미국):</strong> 서버와 데이터베이스 운영. 위 1·2번 정보 전체를 미국 리전에 보관합니다.</li>
           <li><strong>Google (미국):</strong> Google 로그인</li>
           <li><strong>Anthropic (미국):</strong> 댓글·자막 본문과 판정에 필요한 근거 문서를 보내 판정을 받습니다. 이용자의 계정 정보는 보내지 않습니다.</li>
+          <li><strong>TypeSafe AI (미국):</strong> 기본으로 선택되는 ‘절약’ 방식에서, 혐오가 아닌 것이 확실한 댓글을 먼저 걸러내기 위해 댓글·답글·자막 본문을 보냅니다. 작성자 정보와 이용자의 계정 정보는 함께 보내지 않습니다. 보낸 내용의 보관은 <a href="https://typesafe.ai/legal/privacy-policy" target="_blank" rel="noreferrer">TypeSafe 개인정보처리방침</a>을 따릅니다.</li>
           <li><strong>Upstage (대한민국):</strong> 비슷한 사례를 찾기 위해 댓글 본문을 보내 검색용 벡터로 바꿉니다.</li>
           <li><strong>YouTube API 서비스:</strong> 공개 댓글과 자막을 가져옵니다. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube 서비스 약관</a>과 <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google 개인정보처리방침</a>이 함께 적용됩니다.</li>
         </ul>
