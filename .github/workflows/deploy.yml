@@ -1,0 +1,112 @@
+name: deploy
+
+# main → tests → plan → approval (environment "production") → Cloud Run.
+# The VM (Postgres, migrations, worker) is not touched here; the plan says when it needs a hand.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PROJECT: hsr-portfolio-49143
+  REGION: us-central1
+  REGISTRY: us-central1-docker.pkg.dev/hsr-portfolio-49143/hsr
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      web: ${{ steps.diff.outputs.web }}
+      frontend: ${{ steps.diff.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        name: Compare with what is live
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          base=""
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=production&per_page=30" --jq '.[].id'); do
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq 'any(.[]; .state == "success")')" = true ]; then
+              base=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id" --jq .sha)
+              break
+            fi
+          done
+          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$base" "$GITHUB_SHA")
+          else
+            files=$(git ls-files)  # nothing deployed from here yet
+            base=""
+          fi
+          has() { grep -qE "$1" <<< "$files"; }
+          web=$MANUAL; frontend=$MANUAL
+          if has '^(app/|alembic/|alembic\.ini|data/|scripts/|docker/|pyproject\.toml|uv\.lock|Dockerfile\.backend)'; then web=true; fi
+          if has '^(frontend/|Dockerfile\.frontend)'; then frontend=true; fi
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          {
+            echo "## 배포 계획"
+            echo "- 비교 기준: ${base:-없음 (첫 자동 배포)}"
+            echo "- 백엔드(web): $web"
+            echo "- 프런트: $frontend"
+            if [ -n "$base" ] && has '^alembic/versions/'; then
+              echo "- ⚠️ **DB 변경이 있습니다. 승인하기 전에 VM에서 마이그레이션을 먼저 실행하세요.**"
+            fi
+            if [ -n "$base" ] && has '^(app/(analysis|collectors|external|jobs|db|core)/|app/worker_main\.py|uv\.lock)'; then
+              echo "- ⚠️ 작업 서버(worker)에도 영향이 있을 수 있습니다. VM은 자동으로 바뀌지 않습니다."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: [ci, plan]
+    if: needs.plan.outputs.web == 'true' || needs.plan.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://hatescope.jaehunk.com
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/468352370847/locations/global/workloadIdentityPools/github/providers/hatescope
+          service_account: github-deploy@hsr-portfolio-49143.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+
+      - name: Build and push web
+        if: needs.plan.outputs.web == 'true'
+        run: |
+          docker build -f Dockerfile.backend --target runtime -t "$REGISTRY/backend:$GITHUB_SHA" .
+          docker push "$REGISTRY/backend:$GITHUB_SHA"
+      - name: Build and push frontend
+        if: needs.plan.outputs.frontend == 'true'
+        run: |
+          docker build -f Dockerfile.frontend --target production -t "$REGISTRY/frontend:$GITHUB_SHA" .
+          docker push "$REGISTRY/frontend:$GITHUB_SHA"
+
+      - name: Deploy web
+        if: needs.plan.outputs.web == 'true'
+        run: bash scripts/deploy_cloud_run.sh web "$REGISTRY/backend:$GITHUB_SHA" /api/health/readiness
+      - name: Deploy frontend
+        if: needs.plan.outputs.frontend == 'true'
+        run: bash scripts/deploy_cloud_run.sh frontend "$REGISTRY/frontend:$GITHUB_SHA" /privacy
