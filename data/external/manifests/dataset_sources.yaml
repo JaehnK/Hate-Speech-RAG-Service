@@ -17,7 +17,7 @@ datasets:
     name: Korean UnSmile Dataset
     role: internal_evaluation_reference
     source_url: https://github.com/smilegate-ai/korean_unsmile_dataset
-    local_path: legacy/hateSpeechRAG/data/raw/korean_unsmile_dataset
+    local_path: data/external/datasets/korean-unsmile
     access: already_present
     corpus_target:
       examples: false
