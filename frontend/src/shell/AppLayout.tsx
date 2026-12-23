@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { recordVisit } from "../api";
-import { titleFor } from "../seo";
+import { AUTHOR, titleFor } from "../seo";
 
 import { useSession } from "../session";
 
@@ -31,6 +31,7 @@ export function AppLayout() {
       <footer className="hs-footer">
         <span>© HATESCOPE</span>
         <Link to="/privacy">개인정보처리방침</Link>
+        <a href={AUTHOR.url} target="_blank" rel="me noopener">GitHub</a>
       </footer>
     </AppShell>
   );

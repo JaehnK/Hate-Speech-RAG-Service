@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { getMethodology } from "../api";
 import flowSvg from "../assets/flow.svg?raw";
+import { FAQ } from "../seo";
 import type { Methodology } from "../types";
 import { PageHeader, SkeletonBlock, SkeletonLines } from "../ui/common";
 
@@ -39,6 +40,7 @@ export function humanize(text: string, categories: TaxonomyCategory[]): string {
 }
 
 const TOC = [
+  ["faq", "자주 묻는 질문"],
   ["flow", "판정 흐름"],
   ["evidence", "세 가지 근거"],
   ["principles", "판정 원칙과 확인"],
@@ -68,6 +70,17 @@ export function MethodologyPage() {
       <nav className="hs-toc" aria-label="이 페이지의 목차">
         {TOC.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
       </nav>
+
+      <MethodSection id="faq" title="자주 묻는 질문">
+        <div className="hs-faq">
+          {FAQ.map(({ question, answer }) => (
+            <div key={question} className="hs-stack hs-stack--tight">
+              <Heading level={3}>{question}</Heading>
+              <Text as="p">{answer}</Text>
+            </div>
+          ))}
+        </div>
+      </MethodSection>
 
       <MethodSection id="flow" title="판정 흐름" intro="댓글 한 줄이 모이고, (절약 방식이면) 먼저 걸러지고, 근거를 찾아 판정되고, 결과를 확인받아 보고서가 되기까지의 순서입니다.">
         {/* Inline so the drawing's live text uses the page's IBM Plex Sans KR. */}

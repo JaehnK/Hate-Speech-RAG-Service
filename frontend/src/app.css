@@ -677,6 +677,7 @@ body {
 .hs-footer a { color: inherit; text-underline-offset: 3px; }
 .hs-footer a:hover { color: var(--color-text-primary); }
 .hs-privacy .hs-list a { color: inherit; }
+.hs-faq { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 28px 40px; }
 /* Static text in the built HTML for crawlers; shown only until the app starts. */
 .hs-prerender { max-width: 760px; margin: 0 auto; padding: 64px 24px; color: var(--color-text-secondary); line-height: 1.7; }
 .hs-prerender h1 { font-size: 28px; color: var(--color-text-primary); }
