@@ -70,7 +70,7 @@ async def test_a_new_user_gets_two_free_analyses_on_the_server_key(tmp_path) -> 
         with app.state.session_factory() as session:
             job = session.scalar(select(AnalysisJob))
             assert job.request_options == {
-                "analysis_tier": trial.trial_tier(settings),
+                "analysis_tier": trial.TRIAL_TIER,
                 "overview": True,  # the overview is the point of the trial
                 "funding": "trial",
                 "max_comments": 1000,
@@ -113,7 +113,7 @@ async def test_a_trial_that_reads_no_comments_is_refunded(tmp_path) -> None:
 
 @pytest.mark.asyncio
 async def test_the_monthly_budget_closes_the_trial(tmp_path) -> None:
-    app = _app(_settings(tmp_path, trial_monthly_budget_usd=2.0))  # one trial is estimated at $1.55-1.75
+    app = _app(_settings(tmp_path, trial_monthly_budget_usd=2.0))  # one trial is estimated at $1.75
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         await _login(client)
         assert (await client.post("/api/analysis-jobs", json={"input_value": "abcdefghijk"}, headers=HEADERS)).status_code == 202

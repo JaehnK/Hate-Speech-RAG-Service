@@ -15,26 +15,22 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.analysis.analysis_tiers import TIERS, default_tier
+from app.analysis.analysis_tiers import DEFAULT_TIER, TIERS
 from app.core.config import Settings
 from app.core.errors import DomainError
 from app.db.models import AnalysisJob, JobStep, TrialGrant, utcnow
 
 OPEN = ("reserved", "consumed")
 ACTIVE_JOB_STATUSES = ("pending", "running")
+TRIAL_TIER = DEFAULT_TIER  # a first impression should not miss comments to save a few cents
 
 
 def enabled(settings: Settings) -> bool:
     return bool(settings.auth_configured and settings.llm_api_key and settings.trial_analyses_per_user > 0)
 
 
-def trial_tier(settings: Settings) -> str:
-    """The cheapest tier on offer: Jev first when it is configured."""
-    return default_tier(settings)
-
-
 def estimate_usd(comments: int, settings: Settings) -> float:
-    tier = TIERS[trial_tier(settings)]
+    tier = TIERS[TRIAL_TIER]
     planned = min(max(comments, 0), settings.trial_max_comments)
     return round(planned / 1000 * tier.usd_per_1000_comments + settings.trial_overview_usd, 4)
 

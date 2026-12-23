@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app import trial, visits
-from app.analysis.analysis_tiers import DEFAULT_TIER, available_tiers, default_tier, resolve_tier
+from app.analysis.analysis_tiers import DEFAULT_TIER, available_tiers, resolve_tier
 from app.auth.http import AuthResolver, require_csrf
 from app.auth.services import require_valid_api_keys
 from app.external.youtube import YouTubeApiClient
@@ -34,7 +34,7 @@ def build_jobs_router(get_session: Callable[[], Iterator[Session]], settings: Se
 
     @router.get("/tiers")
     def list_tiers() -> dict[str, Any]:
-        return {"default": default_tier(settings), "items": [tier.public() for tier in available_tiers(settings)]}
+        return {"default": DEFAULT_TIER, "items": [tier.public() for tier in available_tiers(settings)]}
 
     @router.get("/preview")
     def preview(request: Request, response: Response, session: SessionDependency, input_value: str = Query(min_length=1, max_length=2048)) -> dict[str, Any]:
@@ -95,7 +95,7 @@ def build_jobs_router(get_session: Callable[[], Iterator[Session]], settings: Se
                 funding = "trial"
         options: dict[str, Any] = {"analysis_tier": tier.key, "overview": body.overview}
         if funding == "trial":
-            tier = resolve_tier(trial.trial_tier(settings), settings)
+            tier = resolve_tier(trial.TRIAL_TIER, settings)
             options = {
                 "analysis_tier": tier.key,
                 "overview": True,
