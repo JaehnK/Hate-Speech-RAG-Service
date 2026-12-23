@@ -1,4 +1,8 @@
-# YouTube Hate Speech Report
+# HATESCOPE
+
+**[hatescope.jaehunk.com](https://hatescope.jaehunk.com/?ref=github)** · [샘플 보고서](https://hatescope.jaehunk.com/samples?ref=github) · [방법론](https://hatescope.jaehunk.com/rag-methodology?ref=github)
+
+유튜브 댓글과 자막을 한 줄씩 읽고, 혐오표현인지 근거를 붙여 판정하는 서비스다. Google 로그인만 하면 2번 무료로 분석할 수 있다.
 
 단일 YouTube 영상의 metadata, 전체 댓글·대댓글, 공개 자막을 수집하고 three-vector RAG로 분류해 웹/JSON/Excel 보고서를 생성하는 FastAPI 서비스다.
 
