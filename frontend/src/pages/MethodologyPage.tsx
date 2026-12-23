@@ -227,7 +227,7 @@ function ModelsAndPrompt({ methodology }: { methodology: Methodology | null | un
   const rows = [
     { role: "혐오 판정", model: models.classifier.join(", "), note: "찾은 근거를 읽고 혐오 여부·유형·판정 이유를 JSON으로 답합니다." },
     { role: "검색용 모델 (임베딩)", model: models.embedding, note: "입력과 근거 문서를 벡터로 바꿔 의미가 가까운 문서를 찾습니다. 비용은 서비스가 부담합니다." },
-    ...(models.prefilter ? [{ role: "먼저 걸러내는 모델 (절약 방식)", model: models.prefilter.model, note: `혐오 확률이 기준점 ${models.prefilter.threshold} 미만인 댓글은 판정 모델을 부르지 않고 혐오 아님으로 처리합니다. 공개 데이터 970건에서 놓친 혐오 댓글은 0건이었습니다.` }] : []),
+    ...(models.prefilter ? [{ role: "먼저 걸러내는 모델 (절약 방식)", model: models.prefilter.model, note: `혐오 확률이 기준점 ${models.prefilter.threshold} 미만인 댓글은 판정 모델을 부르지 않고 혐오 아님으로 처리합니다. 공개 데이터 970건에서는 이 단계 때문에 더 놓친 혐오가 없었지만, 유튜브 댓글 1,000건에서는 걸러진 90건 가운데 5건을 판정 모델이 혐오로 봤습니다. 영상 제목을 알아야 뜻이 드러나는 조롱을 놓칠 수 있습니다.` }] : []),
   ];
   return (
     <div className="hs-stack">
