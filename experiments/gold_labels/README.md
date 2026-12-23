@@ -18,8 +18,6 @@ MVP에서는 단일 검토자 small set으로 시작하고, 운영 전에는 2�
 
 현재 정확도 평가셋·결과 현황과 실제 gold set 요구사항은 `docs/41_rag_accuracy_evaluation_status.md`를 기준으로 한다.
 
-레거시 실제 결과셋을 활용한 반자동 gold 후보 구축 절차는 `docs/43_semi_automatic_gold_pipeline.md`와 `experiments.prepare_legacy_gold`를 기준으로 한다.
-
 ## YouTube 정답셋 (2026-11-12)
 
 - `youtube_eval300.labels.jsonl`: 실제 YouTube 영상 3개에서 100건씩 뽑은 300건. `is_hate_speech`(서비스 기준: 집단 혐오 + 개인 공격), `target_scope`(group / individual / none), `categories`.
