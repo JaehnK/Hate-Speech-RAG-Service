@@ -259,7 +259,9 @@ def build_binary_index(directory: Path | str) -> dict[str, Any]:
     )
     for start in range(0, total, PAGE_SIZE):
         stop = min(start + PAGE_SIZE, total)
-        index.add(np.arange(start, stop, dtype=np.uint64), binary_codes(vectors[start:stop]))
+        # One thread: parallel inserts build a different graph each time, and on small clustered data
+        # left some rows unreachable. 172k rows take about 1.5 minutes, with the same recall.
+        index.add(np.arange(start, stop, dtype=np.uint64), binary_codes(vectors[start:stop]), threads=1)
     temporary = directory / f"{INDEX_FILE}.tmp"
     index.save(str(temporary))
     temporary.replace(directory / INDEX_FILE)
