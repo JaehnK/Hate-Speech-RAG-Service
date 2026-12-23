@@ -114,7 +114,6 @@ BYOK 배포 정책:
 
 권장 확인:
 
-- `experiments/prepare_legacy_gold.py`로 만든 legacy 후보 queue에서 일부를 수동 검토한다.
 - `three_vector_rag` 결과를 기존 legacy label 또는 수동 review와 비교한다.
 - binary F1, category micro F1, 실패율, 평균 처리 시간을 배포 증적에 남긴다.
 

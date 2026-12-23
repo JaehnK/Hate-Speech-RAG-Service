@@ -1,6 +1,5 @@
 # Local raw/reference projects
-legacy/YouTubeHateSpeech/
-legacy/hateSpeechRAG/
+legacy/
 
 # Python local artifacts
 .venv/
