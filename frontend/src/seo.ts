@@ -61,14 +61,20 @@ export const ROUTES: Record<string, RouteMeta> = {
 <p>사람이 아니라 표현을 판정합니다. AI 판정은 참고용이며 법적 판단이 아닙니다.</p>
 ${NAV}`,
     jsonLd: {
-      "@type": "WebApplication",
-      name: SITE_NAME,
-      url: `${SITE_ORIGIN}/`,
-      description: "유튜브 영상의 댓글과 자막을 한 줄씩 읽고, 혐오표현인지를 근거와 함께 판정하는 서비스입니다.",
-      applicationCategory: "UtilitiesApplication",
-      operatingSystem: "Web",
-      inLanguage: "ko",
-      author: PERSON,
+      "@graph": [
+        // Google takes the site name in its results from the home page's WebSite entry.
+        { ...WEBSITE, alternateName: new URL(SITE_ORIGIN).hostname, inLanguage: "ko" },
+        {
+          "@type": "WebApplication",
+          name: SITE_NAME,
+          url: `${SITE_ORIGIN}/`,
+          description: "유튜브 영상의 댓글과 자막을 한 줄씩 읽고, 혐오표현인지를 근거와 함께 판정하는 서비스입니다.",
+          applicationCategory: "UtilitiesApplication",
+          operatingSystem: "Web",
+          inLanguage: "ko",
+          author: PERSON,
+        },
+      ],
     },
   },
   "/samples": {
