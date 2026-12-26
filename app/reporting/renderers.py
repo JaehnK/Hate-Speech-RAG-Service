@@ -27,6 +27,7 @@ from app.db.models import (
 
 
 # Same names as frontend/src/utils.ts; both come from the taxonomy cards.
+DATASET_NAMES = {"k-haters": "K-HATERS", "kold": "KOLD", "beep": "BEEP", "k-mhas": "K-MHaS"}
 CATEGORY_LABELS = {code: card.name for code, card in CATEGORY_CARDS.items()}
 
 RAG_CONTEXT_LABELS = {
@@ -73,6 +74,7 @@ class HtmlReportRenderer:
         )
         self.environment.filters["category"] = category_label
         self.environment.filters["citation"] = describe_citation
+        self.environment.filters["similar_case"] = similar_case_label
         self.environment.filters["rag_context"] = lambda status: RAG_CONTEXT_LABELS.get(status or "", "상태 미기록")
         self.environment.filters["playback"] = _playback_time
         self.environment.filters["number"] = lambda value: f"{value or 0:,}"
@@ -163,6 +165,16 @@ def _overview(report: ReportSnapshot) -> dict | None:
     """The stored AI overview, if one was written; it is stored with pseudonyms already."""
     stored = (report.payload or {}).get("overview")
     return stored if isinstance(stored, dict) and stored.get("status") == "ready" and stored.get("headline") else None
+
+
+def similar_case_label(case: dict) -> str:
+    """"k-haters:train:22552" -> "K-HATERS 22552번": the dataset and its row, not our document ID."""
+    dataset, _, row = str(case.get("doc_id") or "").partition(":")
+    name = str(case.get("source_dataset") or dataset)
+    if not name:
+        return "출처 미기록"
+    name = DATASET_NAMES.get(name.lower(), name.upper())
+    return f"{name} {row.rsplit(':', 1)[-1]}번" if row else name
 
 
 def category_label(category: str) -> str:
