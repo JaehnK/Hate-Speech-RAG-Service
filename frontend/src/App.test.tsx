@@ -57,11 +57,12 @@ describe("hate comment evidence", () => {
     expect(html).toContain('<details class="hs-entry-more">');
     expect(html).toContain("<summary>판정 근거 보기</summary>");
     expect(html).toContain('aria-label="판정 근거"');
-    expect(html).toContain("K-HATERS 42번");
     expect(html).toContain("판정 근거 보기");
     expect(html).toContain("연령을 이유로 집단 전체를 비하합니다.");
-    expect(html).toContain("k-haters:train:42");
-    expect(html).toContain("category:age:0");
+    expect(html).toContain("K-HATERS 42번");
+    expect(html).not.toContain("k-haters:train:42");
+    expect(html).not.toContain("category:age:0");
+    expect(html).toContain("HateScope 분류 기준");
     expect(html).toContain("정보통신에 관한 심의규정");
     expect(html).toContain("제8조 제3호 바목");
     expect(html).toContain("근거로 쓴 기준");

@@ -224,9 +224,9 @@
             <div><dt>검색 근거</dt><dd>{{ result.rag_context_status|rag_context }}</dd></div>
           </dl>
           <h4>인용한 기준</h4>
-          {% if result.definition_docs_used %}<ul>{% for raw in result.definition_docs_used %}{% set item = raw|citation %}<li>{% if item.title %}{{ item.title }} · {{ item.section }}{% if item.source_url %} <a href="{{ item.source_url }}" rel="noopener noreferrer">원문</a>{% endif %}{% else %}<code>{{ item.doc_id or "문서 ID 없음" }}</code> {{ item.source_label or item.source_id or "출처 미기록" }}{% endif %}</li>{% endfor %}</ul>{% else %}<p class="muted">인용한 기준이 없습니다.</p>{% endif %}
+          {% if result.definition_docs_used %}<ul>{% for raw in result.definition_docs_used %}{% set item = raw|citation %}<li>{% if item.title %}{{ item.title }} · {{ item.section }}{% if item.source_url %} <a href="{{ item.source_url }}" rel="noopener noreferrer">원문</a>{% endif %}{% else %}{{ item.source_label or "제목이 없는 기준 문서" }}{% endif %}</li>{% endfor %}</ul>{% else %}<p class="muted">인용한 기준이 없습니다.</p>{% endif %}
           <h4>비슷한 사례</h4>
-          {% if result.similar_cases_used %}<ul>{% for item in result.similar_cases_used %}<li>{{ item.source_dataset or "출처 미기록" }} <code>{{ item.doc_id or "" }}</code>{% if item.mapped_categories %} · {{ item.mapped_categories|map("category")|join(", ") }}{% endif %}</li>{% endfor %}</ul>{% else %}<p class="muted">비슷한 사례를 쓰지 않았습니다.</p>{% endif %}
+          {% if result.similar_cases_used %}<ul>{% for item in result.similar_cases_used %}<li>{{ item|similar_case }}{% if item.mapped_categories %} · {{ item.mapped_categories|map("category")|join(", ") }}{% endif %}</li>{% endfor %}</ul>{% else %}<p class="muted">비슷한 사례를 쓰지 않았습니다.</p>{% endif %}
         </div>
       </details>
     </article>

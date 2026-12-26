@@ -73,12 +73,11 @@ export function HateCommentCard({ comment }: { comment: ReportComment }) {
             <ul className="hs-citations">
               {(analysis.definition_docs_used ?? []).map((item, index) => (
                 <li key={`${item.doc_id ?? "definition"}-${index}`}>
-                  <strong>{item.title ?? item.doc_id ?? "문서 ID 없음"}</strong>
+                  <strong>{item.title ?? item.source_label ?? "제목이 없는 기준 문서"}</strong>
                   <span>
                     {[item.section, item.source_label].filter(Boolean).join(" · ")}
                     {item.source_url && <> · <a href={item.source_url} target="_blank" rel="noopener noreferrer">원문 <ExternalLink size={12} aria-hidden /></a></>}
                   </span>
-                  {!item.title && item.doc_id && <span className="hs-code">{item.doc_id}</span>}
                 </li>
               ))}
             </ul>
@@ -88,8 +87,8 @@ export function HateCommentCard({ comment }: { comment: ReportComment }) {
             <ul className="hs-citations">
               {(analysis.similar_cases_used ?? []).map((item, index) => (
                 <li key={`${item.doc_id ?? "case"}-${index}`}>
-                  <span className="hs-code">{item.doc_id ?? "문서 ID 없음"}</span>
-                  <span>{item.source_dataset ?? "출처 기록 없음"}{item.mapped_categories?.length ? ` · ${item.mapped_categories.map(categoryLabel).join(", ")}` : ""}</span>
+                  <strong>{caseRef(item.doc_id, item.source_dataset)?.join(" ").concat("번") ?? "출처 기록 없음"}</strong>
+                  {item.mapped_categories?.length ? <span>{item.mapped_categories.map(categoryLabel).join(", ")}</span> : null}
                 </li>
               ))}
             </ul>
