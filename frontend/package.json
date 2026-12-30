@@ -12,6 +12,7 @@
   "dependencies": {
     "@astryxdesign/core": "^0.7.16",
     "@astryxdesign/theme-neutral": "^0.7.16",
+    "@fontsource/ibm-plex-sans-kr": "^6.0.1",
     "@stylexjs/stylex": "^0.19.2",
     "cytoscape": "^3.34.0",
     "lucide-react": "^0.468.0",
