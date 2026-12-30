@@ -88,6 +88,20 @@ Qdrant는 양자화 3종과 rescoring, 필터, 스냅샷을 기본 기능으로 
 
 측정 방법과 재현 명령은 `docs/51_example_index_memory.md`에 있다.
 
+## 보안 점검
+
+2026-12-30에 운영 사이트를 OWASP ZAP으로 점검하고, 나온 경고를 고쳐 같은 날 배포했다.
+
+| ZAP 경고 | 조치 |
+| --- | --- |
+| HSTS 미설정 (10035) | `Strict-Transport-Security: max-age=31536000; includeSubDomains` 추가 |
+| CSP directive 누락 (10055) | `frame-ancestors 'none'`, `form-action 'self'`, `base-uri 'self'`, `object-src 'none'` 추가 |
+| SRI 미설정 (90003) | Google Fonts를 없애고 글꼴을 직접 제공. Google Fonts CSS는 브라우저마다 달라 해시를 고정할 수 없다 |
+
+- 배포 뒤 운영 사이트의 응답 헤더와 글꼴 제공을 확인했다. ZAP 재점검은 아직 하지 않았다.
+- `style-src`의 `'unsafe-inline'`은 남아 있다.
+- 헤더 설정은 `frontend/nginx.conf`에 있다. 라이브러리 취약점은 CI의 `pip-audit`으로 확인하며, 검토를 마친 항목은 `SECURITY.md`에 적는다.
+
 ## 로컬 실행
 
 ```bash
